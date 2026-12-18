@@ -409,6 +409,9 @@ body.aba-desconto .modo-calc{display:flex}
 .parc-inp{width:108px;text-align:right;font:inherit;font-variant-numeric:tabular-nums;border:1px solid var(--bd2);border-radius:7px;padding:4px 7px;background:var(--card);color:var(--tx)}
 .parc-inp.fixa{border-color:var(--c-juros);font-weight:700;background:var(--cara2)}
 #e-tabela td{vertical-align:middle}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);z-index:50;background:var(--pri-esc);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 32px)}
+.toast.vis{opacity:1;transform:translate(-50%,0)}
+@media (max-width:1020px){ body.aba-desconto .toast{bottom:100px} }
 .selo-tipo{display:inline-block;vertical-align:middle;font-size:11px;font-weight:700;padding:1px 8px;margin-left:4px;border-radius:99px;background:var(--cara2);color:var(--c-juros)}
 @media (max-width:760px){ .modo-calc .ops-filtro{flex:1} .modo-calc .ops-filtro button{flex:1;padding:8px 6px} }
 @media print{ .modo-calc{display:none!important} }
@@ -672,6 +675,7 @@ body.aba-desconto .modo-calc{display:flex}
   </div>
 </dialog>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg-pag">
   <div class="dlg-c">
     <h2>Registrar pagamento</h2>
@@ -1737,7 +1741,7 @@ function mesclarDespesas(locais, recebidas){
 }
 (function ligarPagamento(){
   $('#pg-data').onchange = atualizarPagamento;
-  $('#pg-valor').oninput = () => { pagValorEditado = true; };
+  $('#pg-valor').oninput = e => { if (e.isTrusted) pagValorEditado = true; };
   formatarAoSair($('#pg-valor'));
   $('#pg-fechar').onclick = () => $('#dlg-pag').close();
   $('#pg-salvar').onclick = registrarPagamento;
@@ -1798,8 +1802,16 @@ function registrarPagamento(){
     const sit = situacaoCheque({...c, pagoEm:null}, taxaOp(o), data > hoje() ? data : hoje());
     if (sit.quitado){ Object.assign(c, {pagoEm: data, pagoPor: quem, pagoAtualizadoEm: quando, pagoAlteradoPor: quem, pagoPorQuitacao: true}); quitou = true; }
   });
-  pagValorEditado = false; atualizarPagamento();
-  $('#pg-ok').textContent = quitou ? (E ? '✓ Parcela quitada' : '✓ Cheque quitado') : '✓ Pagamento parcial registrado';
+  pagValorEditado = false;
+  const msg = quitou ? (E ? '✓ Parcela quitada' : '✓ Cheque quitado') : '✓ Pagamento parcial registrado';
+  $('#pg-ok').textContent = msg;
+  $('#dlg-pag').close(); avisoRapido(`${msg}: ${rs(valor)} em ${fmtData(data)}`);
+}
+/* Confirmação que aparece por alguns segundos no rodapé */
+let avisoTimer = null;
+function avisoRapido(t){
+  const el = $('#toast'); el.textContent = t; el.classList.add('vis');
+  clearTimeout(avisoTimer); avisoTimer = setTimeout(() => el.classList.remove('vis'), 3500);
 }
 function excluirPagamento(pid){
   if (!confirm('Excluir este pagamento?')) return;
