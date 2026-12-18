@@ -431,6 +431,16 @@ body.emp-juros .dica-price{display:none!important}
 .selo-tipo{display:inline-block;vertical-align:middle;font-size:11px;font-weight:700;padding:1px 8px;margin-left:4px;border-radius:99px;background:var(--cara2);color:var(--c-juros)}
 @media (max-width:760px){ .modo-calc .ops-filtro{flex:1} .modo-calc .ops-filtro button{flex:1;padding:8px 6px} }
 @media print{ .modo-calc{display:none!important} }
+/* ---------- celular (iPhone): campos de data não podem alargar a página; sem zoom ao tocar nos campos ---------- */
+html,body{max-width:100%;overflow-x:clip}
+.campos>*,.f,.inp{min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;min-height:1.5em}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+@media (pointer:coarse){ .inp input,.inp select,textarea{font-size:16px} }
+@media (max-width:600px){
+  .campos{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .campos>.f:has(input[type=date]){grid-column:1 / -1}
+}
 </style>
 </head>
 <body>
