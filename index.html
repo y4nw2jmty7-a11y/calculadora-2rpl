@@ -406,6 +406,9 @@ dialog::backdrop{background:rgba(30,25,20,.45)}
 body.aba-desconto .modo-calc{display:flex}
 .modo-calc .ops-filtro button{font-size:14px;padding:8px 18px}
 #aba-emprestimo>div,#aba-emprestimo .card{min-width:0} #aba-emprestimo .rolar{overflow-x:auto}
+.parc-inp{width:108px;text-align:right;font:inherit;font-variant-numeric:tabular-nums;border:1px solid var(--bd2);border-radius:7px;padding:4px 7px;background:var(--card);color:var(--tx)}
+.parc-inp.fixa{border-color:var(--c-juros);font-weight:700;background:var(--cara2)}
+#e-tabela td{vertical-align:middle}
 .selo-tipo{display:inline-block;vertical-align:middle;font-size:11px;font-weight:700;padding:1px 8px;margin-left:4px;border-radius:99px;background:var(--cara2);color:var(--c-juros)}
 @media (max-width:760px){ .modo-calc .ops-filtro{flex:1} .modo-calc .ops-filtro button{flex:1;padding:8px 6px} }
 @media print{ .modo-calc{display:none!important} }
@@ -519,8 +522,9 @@ body.aba-desconto .modo-calc{display:flex}
         <button class="btn limpar-op ac" id="e-limpar-topo" title="Descarta o empréstimo em andamento (não aceito) e começa outro"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Limpar empréstimo</button></div>
       <div class="campos">
         <label class="f"><span>Valor emprestado</span><div class="inp grande"><i>R$</i><input id="e-valor" class="dir num" inputmode="decimal" placeholder="0,00"></div></label>
-        <label class="f"><span>Taxa de juros</span><div class="inp"><input id="e-taxa" class="dir" inputmode="decimal"><i>% a.m.</i></div><small>Padrão: 4% ao mês</small></label>
+        <label class="f"><span>Taxa de juros</span><div class="inp"><input id="e-taxa" class="dir" inputmode="decimal"><i>% a.m.</i></div><small id="e-taxa-nota">Padrão: 4% ao mês</small></label>
         <label class="f"><span>Parcelas</span><div class="inp"><input id="e-parcelas" class="dir" inputmode="numeric"><i>mensais</i></div></label>
+        <label class="f"><span>Valor da parcela</span><div class="inp"><i>R$</i><input id="e-pmt" class="dir num" inputmode="decimal"></div><small id="e-pmt-nota">Opcional: digite para definir o valor</small></label>
         <label class="f"><span>Data do empréstimo</span><div class="inp"><input type="date" id="e-aceite"></div></label>
         <label class="f"><span>1º vencimento</span><div class="inp"><input type="date" id="e-primeiro"></div><small>Padrão: 1 mês após o empréstimo</small></label>
       </div>
@@ -536,10 +540,13 @@ body.aba-desconto .modo-calc{display:flex}
     </div>
 
     <div class="card">
-      <div class="card-tit"><span class="passo">2</span><h2>Parcelas (tabela Price)</h2></div>
+      <div class="card-tit"><span class="passo">2</span><h2>Parcelas (tabela Price)</h2>
+        <button class="btn lev ac oculto" id="e-desfazer" title="Apaga os valores digitados e volta às parcelas calculadas pela taxa">↺ Voltar às parcelas calculadas</button></div>
+      <p class="mut so-mouse" style="font-size:12px;margin:-6px 0 10px">Para mudar o valor de uma parcela, clique nele e digite. As demais são recalculadas.</p>
+      <p class="mut so-toque-txt" style="font-size:12px;margin:-6px 0 10px">Para mudar o valor de uma parcela, toque nele e digite. As demais são recalculadas.</p>
       <div id="e-aviso"></div>
       <div class="rolar"><table class="tabela" id="e-tabela"></table></div>
-      <p class="mut" style="font-size:12px;margin:10px 0 0">Parcelas iguais, com juros compostos sobre o saldo devedor. Parcela paga com atraso: juros simples por dia sobre o valor em aberto, como nos cheques.</p>
+      <p class="mut" style="font-size:12px;margin:10px 0 0">Parcelas iguais (ou com os valores digitados), com juros compostos sobre o saldo devedor. Parcela paga com atraso: juros simples por dia sobre o valor em aberto, como nos cheques.</p>
     </div>
   </div>
 
@@ -772,6 +779,7 @@ body.aba-desconto .modo-calc{display:flex}
       <li><b>Parcela</b> = <code>valor × taxa ÷ (1 − (1 + taxa)<sup>−n</sup>)</code>, arredondada em centavos. Ex.: R$ 10.000,00 a 4% ao mês em 6 parcelas = 6 × R$ 1.907,62</li>
       <li><b>Juros da parcela</b> = <code>saldo devedor × taxa</code> · <b>Amortização</b> = <code>parcela − juros</code> · a última parcela zera o saldo (acerta os centavos)</li>
       <li>Vencimentos mensais, no mesmo dia, a partir do 1º vencimento (padrão: 1 mês após o empréstimo)</li>
+      <li><b>Parcela com valor digitado</b>: fica com o valor digitado e as demais são recalculadas, iguais entre si, para quitar o empréstimo à taxa informada. Com todas digitadas, a taxa passa a ser a <b>taxa efetiva</b> que essas parcelas representam</li>
       <li>Parcela vencida e não paga: mesma regra do cheque vencido (juros simples por dia sobre o valor em aberto)</li>
       <li>Os juros de cada parcela entram na receita no mês em que a parcela é paga</li>
     </ul>
@@ -845,6 +853,51 @@ function calcPrice(valor, taxa, n, primeiro){
   const soma = c => centavos(linhas.reduce((s,l) => s + l[c], 0));
   return {pmt, linhas, total: {valor: soma('valor'), juros: soma('juros'), amort: soma('amort'), desembolso: valor, adval: 0, tarifa: 0, iof: 0}};
 }
+/* Valor presente de parcelas mensais (meses 1..n) à taxa i */
+const vpParcelas = (vals, i) => vals.reduce((s,v,k) => s + v / Math.pow(1 + i, k + 1), 0);
+/* Taxa mensal efetiva que iguala as parcelas ao valor emprestado; null se a soma das parcelas não cobre o valor */
+function taxaImplicita(valor, vals){
+  if (vals.reduce((s,v) => s + v, 0) < valor - 0.005) return null;
+  let lo = 0, hi = 1;
+  while (vpParcelas(vals, hi) > valor && hi < 1e6) hi *= 2;
+  for (let k = 0; k < 200; k++){ const m = (lo + hi) / 2; if (vpParcelas(vals, m) > valor) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+/* Empréstimo com parcelas digitadas pelo usuário (pedido de 18/12/2026). fixas = {índice da parcela: valor em R$}.
+   - Algumas digitadas: as demais ficam iguais entre si, calculadas para quitar o empréstimo à taxa informada.
+   - Todas digitadas: a taxa passa a ser a efetiva, calculada pelas parcelas.
+   Juros de cada parcela = saldo × taxa; a última parcela mantém o valor e absorve os centavos de arredondamento nos juros.
+   Sem parcelas digitadas, o resultado é o da tabela Price (calcPrice). */
+function calcParcelas(valor, taxa, n, primeiro, fixas = {}){
+  const fix = Object.keys(fixas).map(Number).filter(k => k >= 0 && k < n && fixas[k] > 0);
+  if (!fix.length) return {...calcPrice(valor, taxa, n, primeiro), taxa, taxaCalculada: false};
+  const vals = Array.from({length: n}, (_, k) => fix.includes(k) ? centavos(fixas[k]) : null);
+  const livres = vals.map((v, k) => v === null ? k : -1).filter(k => k >= 0);
+  const vazio = (erro) => ({erro, pmt: 0, linhas: [], taxa, taxaCalculada: false, total: {valor: 0, juros: 0, amort: 0, desembolso: valor, adval: 0, tarifa: 0, iof: 0}});
+  let taxaCalculada = false;
+  if (livres.length){
+    const desc = k => 1 / Math.pow(1 + taxa, k + 1);
+    const x = centavos((valor - fix.reduce((s,k) => s + vals[k] * desc(k), 0)) / livres.reduce((s,k) => s + desc(k), 0));
+    if (!(x > 0)) return vazio('As parcelas digitadas já pagam todo o empréstimo: diminua os valores ou o número de parcelas.');
+    livres.forEach(k => vals[k] = x);
+  } else {
+    const t = taxaImplicita(valor, vals);
+    if (t === null) return vazio('A soma das parcelas digitadas é menor que o valor emprestado.');
+    taxa = t; taxaCalculada = true;
+  }
+  let saldo = valor; const linhas = [];
+  vals.forEach((p, k) => {
+    const ultima = k === n - 1;
+    const juros = ultima ? centavos(p - saldo) : centavos(saldo * taxa), amort = ultima ? centavos(saldo) : centavos(p - juros);
+    saldo = centavos(saldo - amort);
+    linhas.push({venc: somaMeses(primeiro, k), valor: p, juros, amort, saldo, fixa: fix.includes(k)});
+  });
+  const soma = c => centavos(linhas.reduce((s,l) => s + l[c], 0));
+  return {pmt: vals.every(v => v === vals[0]) ? vals[0] : null, linhas, taxa, taxaCalculada,
+    total: {valor: soma('valor'), juros: soma('juros'), amort: soma('amort'), desembolso: valor, adval: 0, tarifa: 0, iof: 0}};
+}
+/* Parcelas todas iguais? */
+const parcelasIguais = cs => cs.every(c => c.valor === cs[0].valor);
 </script>
 
 <script>
@@ -1047,7 +1100,7 @@ $('#zap-op').onclick = () => abrirZap(operacaoAtual());
 const CHAVE_EMP = 'calcCheques.emprestimoEmAndamento', CHAVE_MODO = 'calcCheques.modoCalc';
 const PARCELAS_PADRAO = '6';
 const CAMPOS_E = ['valor','taxa','parcelas','aceite','primeiro'];
-function novoEmprestimo(){ const h = hoje(); return {cliente:{nome:'',doc:'',tel:'',end:''}, valor:'', taxa:TAXA_PADRAO, parcelas:PARCELAS_PADRAO, aceite:h, primeiro:somaMeses(h, 1), primeiroManual:false, aceiteManual:false}; }
+function novoEmprestimo(){ const h = hoje(); return {cliente:{nome:'',doc:'',tel:'',end:''}, valor:'', taxa:TAXA_PADRAO, parcelas:PARCELAS_PADRAO, aceite:h, primeiro:somaMeses(h, 1), primeiroManual:false, aceiteManual:false, fixas:{}, pmtTodas:''}; }
 let emp = (() => { try { return {...novoEmprestimo(), ...JSON.parse(localStorage.getItem(CHAVE_EMP))}; } catch(e){ return novoEmprestimo(); } })();
 function salvarEmp(){ try { localStorage.setItem(CHAVE_EMP, JSON.stringify(emp)); } catch(e){} }
 let modoCalc = (() => { try { return localStorage.getItem(CHAVE_MODO) === 'emp' ? 'emp' : 'cheques'; } catch(e){ return 'cheques'; } })();
@@ -1072,19 +1125,28 @@ function ligarEmp(){
     calcularEmp();
   }; });
   CAMPOS_C.forEach(k => { const el = $('#e-'+k); el.value = emp.cliente[k] || ''; el.oninput = () => { emp.cliente[k] = el.value; resumoClienteEmp(); salvarEmp(); }; });
+  // valor da parcela digitado no formulário: vale para todas as parcelas; apagado, volta ao cálculo pela taxa
+  $('#e-pmt').oninput = () => { emp.pmtTodas = num($('#e-pmt').value) > 0 ? $('#e-pmt').value : ''; emp.fixas = {}; calcularEmp(); };
   resumoClienteEmp();
 }
 function resumoClienteEmp(){ $('#e-resumo-cliente').textContent = emp.cliente.nome ? '· ' + emp.cliente.nome : '· opcional'; }
 /* Retrato do empréstimo da tela, no mesmo formato de uma operação aceita */
 function emprestimoAtual(){
   const valor = num(emp.valor), taxa = pct(emp.taxa), n = Math.trunc(num(emp.parcelas));
+  const fixasTxt = Object.fromEntries(Object.entries(fixasEmp(n)).filter(([k, v]) => +k < n && num(v) > 0));
+  const fixas = Object.fromEntries(Object.entries(fixasTxt).map(([k, v]) => [k, num(v)]));
   const ok = valor > 0 && n >= 1 && n <= 360 && taxa >= 0 && !!emp.aceite && !!emp.primeiro;
-  const r = ok ? calcPrice(valor, taxa, n, emp.primeiro) : null;
+  const r = ok ? calcParcelas(valor, taxa, n, emp.primeiro, fixas) : null;
   return {tipo:'emprestimo', cliente:{...emp.cliente},
-    paramsTxt:{aceite:emp.aceite, taxa:emp.taxa, valor:brl(valor), parcelas:String(n), primeiro:emp.primeiro},
-    params:{aceite:emp.aceite, taxa, valor, parcelas:n, primeiro:emp.primeiro},
-    cheques: r ? r.linhas : [], pmt: r ? r.pmt : 0,
+    paramsTxt:{aceite:emp.aceite, taxa: r?.taxaCalculada ? fmtNum(r.taxa * 100, 4) : emp.taxa, valor:brl(valor), parcelas:String(n), primeiro:emp.primeiro,
+      ...(Object.keys(fixasTxt).length ? {fixas: fixasTxt} : {}), ...(r?.taxaCalculada ? {taxaCalculada: true} : {})},
+    params:{aceite:emp.aceite, taxa: r ? r.taxa : taxa, valor, parcelas:n, primeiro:emp.primeiro},
+    cheques: r ? r.linhas : [], pmt: r ? r.pmt : 0, erro: r?.erro || '', taxaCalculada: !!r?.taxaCalculada,
     total: r ? r.total : {valor:0, juros:0, amort:0, desembolso:0, adval:0, tarifa:0, iof:0}, incompletos:0};
+}
+/* Valores digitados: um valor para todas as parcelas (campo do formulário) ou parcela a parcela (tabela) */
+function fixasEmp(n = Math.trunc(num(emp.parcelas))){
+  return num(emp.pmtTodas) > 0 && n >= 1 ? Object.fromEntries(Array.from({length: Math.min(n, 360)}, (_, k) => [k, emp.pmtTodas])) : (emp.fixas || {});
 }
 function avisosEmp(){
   const av = [], n = num(emp.parcelas);
@@ -1094,27 +1156,58 @@ function avisosEmp(){
 }
 function calcularEmp(){
   salvarEmp();
-  const o = emprestimoAtual(), T = o.total, n = o.cheques.length, av = avisosEmp();
+  const o = emprestimoAtual(), T = o.total, n = o.cheques.length, av = [...avisosEmp(), ...(o.erro ? [o.erro] : [])];
   $('#e-aviso').innerHTML = av.length ? `<div class="aviso"><span>⚠</span><span>${av.join('<br>')}</span></div>` : '';
-  $('#e-parcela').textContent = rs(o.pmt);
-  $('#e-sub').textContent = n ? `${plural(n, 'parcela mensal', 'parcelas mensais')} · total ${rs(T.valor)}` : 'Informe o valor e o número de parcelas';
+  const iguais = n && parcelasIguais(o.cheques), vals = o.cheques.map(c => c.valor), nFix = o.cheques.filter(c => c.fixa).length;
+  const valorTxt = !n ? rs(0) : iguais ? rs(vals[0]) : `${rs(Math.min(...vals))} a ${rs(Math.max(...vals))}`;
+  $('#e-parcela').textContent = valorTxt; $('#e-parcela').style.fontSize = n && !iguais ? '21px' : '';
+  $('#e-parcela').previousElementSibling.textContent = n && !iguais ? 'Valor das parcelas' : 'Valor de cada parcela';
+  $('#e-sub').textContent = n ? `${plural(n, 'parcela mensal', 'parcelas mensais')}${nFix ? ` (${nFix === n ? 'valores digitados' : plural(nFix, 'digitada', 'digitadas')})` : ''} · total ${rs(T.valor)}` : 'Informe o valor e o número de parcelas';
+  // taxa: digitada, ou calculada pelas parcelas quando todas têm valor digitado
+  const taxaEl = $('#e-taxa');
+  taxaEl.disabled = o.taxaCalculada;
+  if (o.taxaCalculada) taxaEl.value = o.paramsTxt.taxa; else if (document.activeElement !== taxaEl) taxaEl.value = emp.taxa;
+  $('#e-taxa-nota').textContent = o.taxaCalculada ? 'Taxa efetiva, calculada pelo valor das parcelas' : 'Padrão: 4% ao mês';
+  const pmtEl = $('#e-pmt'), todasIguaisDigitadas = n && nFix === n && iguais;
+  if (document.activeElement !== pmtEl) pmtEl.value = todasIguaisDigitadas ? brl(vals[0]) : '';
+  pmtEl.placeholder = n && iguais && !nFix ? 'Calculado: ' + brl(vals[0]) : n && !iguais ? 'Valores diferentes' : '0,00';
+  $('#e-pmt-nota').textContent = nFix ? 'Apague para voltar ao cálculo pela taxa' : 'Opcional: digite para definir o valor';
+  $('#e-desfazer').classList.toggle('oculto', !Object.keys(fixasEmp()).length);
   $('#e-barra').innerHTML = T.valor > 0 ? [[T.desembolso,'--c-liq'],[T.juros,'--c-juros']].map(([v,c]) => `<div style="width:${v/T.valor*100}%;background:var(${c})"></div>`).join('') : '';
   const linha = (rot,v,cor,cls='') => `<div class="linha ${cls}"><span class="rot">${cor?`<span class="bol" style="background:var(${cor})"></span>`:''}${rot}</span><span class="num">${v}</span></div>`;
   $('#e-resumo').innerHTML = linha('Valor emprestado', rs(T.desembolso), '--c-liq') + linha('Juros', '+ ' + rs(T.juros), '--c-juros')
     + linha('Total a receber', rs(T.valor), '', 'tot')
     + `<div class="kpis">
-        <div class="kpi"><span>Taxa</span><b class="num">${n ? fmtNum(num(emp.taxa),4) + '%' : '—'}</b></div>
+        <div class="kpi"><span>${o.taxaCalculada ? 'Taxa efetiva' : 'Taxa'}</span><b class="num">${n ? fmtNum(o.params.taxa * 100, 2) + '%' : '—'}</b></div>
         <div class="kpi"><span>Parcelas</span><b class="num">${n || '—'}</b></div>
         <div class="kpi"><span>Última</span><b class="num">${n ? fmtData(o.cheques[n-1].venc).slice(3) : '—'}</b></div>
       </div>`;
   $('#e-tabela').innerHTML = n ? `<thead><tr><th>#</th><th>Vencimento</th><th class="n">Parcela</th><th class="n">Juros</th><th class="n">Amortização</th><th class="n">Saldo devedor</th></tr></thead><tbody>`
-      + o.cheques.map((c,i) => `<tr><td>${i+1}</td><td>${fmtData(c.venc)}</td><td class="n num">${brl(c.valor)}</td><td class="n num">${brl(c.juros)}</td><td class="n num">${brl(c.amort)}</td><td class="n num">${brl(c.saldo)}</td></tr>`).join('')
+      + o.cheques.map((c,i) => `<tr><td>${i+1}</td><td>${fmtData(c.venc)}</td><td class="n"><input class="parc-inp${c.fixa?' fixa':''}" data-k="${i}" inputmode="decimal" value="${brl(c.valor)}" title="${c.fixa?'Valor digitado. Apague para voltar ao cálculo':'Digite outro valor para esta parcela'}" aria-label="Valor da parcela ${i+1}"></td><td class="n num">${brl(c.juros)}</td><td class="n num">${brl(c.amort)}</td><td class="n num">${brl(c.saldo)}</td></tr>`).join('')
       + `</tbody><tfoot><tr><td colspan="2">Total</td><td class="n num">${brl(T.valor)}</td><td class="n num">${brl(T.juros)}</td><td class="n num">${brl(T.amort)}</td><td></td></tr></tfoot>`
     : '<tbody><tr><td class="mut" style="white-space:normal">Informe o valor emprestado, a taxa e o número de parcelas.</td></tr></tbody>';
   const pronto = n > 0 && !av.length;
   $('#e-aceitar').disabled = !pronto; $('#e-zap').disabled = !pronto;
   $('#e-aceitar').title = pronto ? 'Guardar este empréstimo em “Operações aceitas”' : 'Informe o valor, a taxa e as parcelas';
-  if (modoCalc === 'emp'){ $('#bm-liquido').textContent = rs(o.pmt); $('#bm-sub').textContent = n ? `${n}× · total ${rs(T.valor)}` : 'Informe valor e parcelas'; }
+  if (modoCalc === 'emp'){ $('#bm-liquido').textContent = !n || iguais ? valorTxt : `${brl(Math.min(...vals))} a ${brl(Math.max(...vals))}`;
+    $('#bm-rot').textContent = n && !iguais ? 'Valor das parcelas (R$)' : 'Valor da parcela'; $('#bm-sub').textContent = n ? `${n}× · total ${rs(T.valor)}` : 'Informe valor e parcelas'; }
+  ligarParcelasTabela();
+}
+/* Valor de uma parcela digitado na tabela: fica fixo; as demais são recalculadas */
+function ligarParcelasTabela(){
+  $('#e-tabela').querySelectorAll('.parc-inp').forEach(el => {
+    el.onfocus = () => el.select();
+    el.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); el.blur(); } };
+    el.onchange = () => {
+      const k = el.dataset.k, v = num(el.value), atual = emprestimoAtual().cheques[k];
+      emp.fixas = {...fixasEmp()}; emp.pmtTodas = '';
+      if (!el.value.trim()) delete emp.fixas[k];
+      else if (v > 0 && !(atual && !atual.fixa && Math.abs(atual.valor - v) < 0.005)) emp.fixas[k] = el.value;
+      // recalcula depois que o foco passou ao próximo campo, e devolve o foco a ele
+      setTimeout(() => { const prox = document.activeElement?.classList?.contains('parc-inp') ? document.activeElement.dataset.k : null;
+        calcularEmp(); if (prox != null) $('#e-tabela').querySelector(`.parc-inp[data-k="${prox}"]`)?.focus(); }, 0);
+    };
+  });
 }
 function temEmpDigitado(){ return num(emp.valor) > 0 || !!limpaNome(emp.cliente.nome); }
 function novoEmp(){ emp = novoEmprestimo(); ligarEmp(); calcularEmp(); }
@@ -1127,6 +1220,8 @@ function limparEmp(){
   formatarAoSair($('#e-valor'));
   $('#e-limpar').onclick = limparEmp; $('#e-limpar-topo').onclick = limparEmp;
   $('#e-aceitar').onclick = abrirAceite;
+  formatarAoSair($('#e-pmt'));
+  $('#e-desfazer').onclick = () => { emp.fixas = {}; emp.pmtTodas = ''; calcularEmp(); };
   $('#e-zap').onclick = () => abrirZap(emprestimoAtual());
 })();
 
@@ -1201,7 +1296,8 @@ function abrirAceite(){
   const T = opPendente.total, n = opPendente.cheques.length;
   const linha = (a,b,cls='') => `<div class="linha ${cls}"><span class="rot">${a}</span><span class="num">${b}</span></div>`;
   $('#ac-resumo').innerHTML = E
-    ? linha('Data do empréstimo', fmtData(opPendente.paramsTxt.aceite)) + linha('Parcelas', `${n} × ${rs(opPendente.pmt)}`)
+    ? linha('Data do empréstimo', fmtData(opPendente.paramsTxt.aceite)) + linha('Parcelas', parcelasIguais(opPendente.cheques) ? `${n} × ${rs(opPendente.cheques[0].valor)}` : `${n} (valores diferentes)`)
+      + (opPendente.taxaCalculada ? linha('Taxa efetiva', fmtNum(opPendente.params.taxa * 100, 4) + '% a.m.') : '')
       + linha('1º vencimento', fmtData(opPendente.cheques[0].venc)) + linha('Valor emprestado', rs(T.desembolso))
       + linha('Juros', '+ ' + rs(T.juros)) + linha('Total a receber', rs(T.valor), 'tot')
     : linha('Data de aceite', fmtData(opPendente.paramsTxt.aceite))
@@ -1372,7 +1468,7 @@ function renderOps(){
 /* Detalhes de um empréstimo aceito: condições e tabela Price */
 function detalheEmp(o){
   const P = o.paramsTxt, T = o.total, n = o.cheques.length;
-  return `<div class="params">${o.cliente?.nome?`Cliente: <b>${esc(o.cliente.nome)}</b>${o.cliente.doc?' · '+esc(o.cliente.doc):''} · `:''}Taxa: <b>${esc(P.taxa)}% a.m.</b> · <b>${n} × ${rs(o.pmt ?? o.cheques[0].valor)}</b> (tabela Price)</div>
+  return `<div class="params">${o.cliente?.nome?`Cliente: <b>${esc(o.cliente.nome)}</b>${o.cliente.doc?' · '+esc(o.cliente.doc):''} · `:''}${P.taxaCalculada?'Taxa efetiva':'Taxa'}: <b>${esc(P.taxa)}% a.m.</b> · ${parcelasIguais(o.cheques) ? `<b>${n} × ${rs(o.cheques[0].valor)}</b>` : `<b>${n} parcelas</b> (valores diferentes)`}${P.fixas ? ' · valores digitados' : ' (tabela Price)'}</div>
     <div class="rolar"><table class="tabela"><thead><tr><th>#</th><th>Vencimento</th><th class="n">Parcela</th><th class="n">Juros</th><th class="n">Amortização</th><th class="n">Saldo devedor</th></tr></thead><tbody>
     ${o.cheques.map((c,i)=>`<tr><td>${i+1}</td><td>${fmtData(c.venc)}</td><td class="n num">${brl(c.valor)}</td><td class="n num">${brl(c.juros)}</td><td class="n num">${brl(c.amort)}</td><td class="n num">${brl(c.saldo)}</td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="2">Total</td><td class="n num">${brl(T.valor)}</td><td class="n num">${brl(T.juros)}</td><td class="n num">${brl(T.amort ?? T.desembolso)}</td><td></td></tr></tfoot></table></div>`;
@@ -1382,7 +1478,7 @@ function reabrirOp(id){
   if (ehEmp(o)){
     if (temEmpDigitado() && !confirm(`Substituir o empréstimo que está na calculadora por uma cópia de “${o.nome}”?\n\nO empréstimo aceito continua guardado como está; se aceitar a cópia, ela vira um novo empréstimo.`)) return;
     const P = o.paramsTxt;
-    emp = {cliente:{nome:'',doc:'',tel:'',end:'', ...o.cliente}, valor:P.valor, taxa:P.taxa, parcelas:P.parcelas, aceite:P.aceite, primeiro:P.primeiro, primeiroManual:true, aceiteManual:true};
+    emp = {cliente:{nome:'',doc:'',tel:'',end:'', ...o.cliente}, valor:P.valor, taxa: P.taxaCalculada ? TAXA_PADRAO : P.taxa, parcelas:P.parcelas, aceite:P.aceite, primeiro:P.primeiro, primeiroManual:true, aceiteManual:true, fixas:{...(P.fixas || {})}, pmtTodas:''};
     ligarEmp(); irParaAba('desconto'); trocarModo('emp'); return;
   }
   if (!confirm(`Substituir a operação que está na aba Desconto por uma cópia de “${o.nome}”?\n\nA operação aceita continua guardada como está; se aceitar a cópia, ela vira uma nova operação.`)) return;
@@ -1900,19 +1996,21 @@ function textoZap(op, assinatura, nomeCliente = op.cliente?.nome, modelo = model
 }
 /* Proposta de empréstimo: valor, parcelas e vencimentos */
 function textoZapEmp(op, assinatura, nomeCliente, modelo){
-  const T = op.total, n = op.cheques.length, pmt = op.pmt ?? op.cheques[0].valor, ult = op.cheques[n-1].venc;
+  const T = op.total, n = op.cheques.length, pmt = op.cheques[0].valor, ult = op.cheques[n-1].venc, iguais = parcelasIguais(op.cheques);
   if (modelo === 'renatin'){
-    const L = ['Fala ae sangue bom', 'Segue a proposta do emprestimo', `Valor ${rs(T.desembolso)}`,
-      n === 1 ? `Pagamento em parcela unica de ${rs(pmt)}` : `${n} parcelas mensais de ${rs(pmt)}`,
-      `Primeiro vencimento ${fmtData(op.cheques[0].venc)}`, n > 1 ? `Ultimo vencimento ${fmtData(ult)}` : '',
-      `Total a pagar ${rs(T.valor)}`, 'Posso seguir com a operação patrao', assinatura || ''];
+    const L = ['Fala ae sangue bom', 'Segue a proposta do emprestimo', `Valor ${rs(T.desembolso)}`];
+    if (iguais) L.push(n === 1 ? `Pagamento em parcela unica de ${rs(pmt)}` : `${n} parcelas mensais de ${rs(pmt)}`,
+      `Primeiro vencimento ${fmtData(op.cheques[0].venc)}`, n > 1 ? `Ultimo vencimento ${fmtData(ult)}` : '');
+    else L.push('Parcelas', ...op.cheques.map(c => `${fmtData(c.venc)} ${rs(c.valor)}`));
+    L.push(`Total a pagar ${rs(T.valor)}`, 'Posso seguir com a operação patrao', assinatura || '');
     return L.map(semPontuacao).filter(Boolean).join('\n');
   }
   const nome = limpaNome(nomeCliente).split(' ')[0];
-  const L = [nome ? `Fala, ${nome}, blz?` : 'Fala, blz?', '', 'Segue a proposta do empréstimo:', '',
-    `*Valor:* ${rs(T.desembolso)}`, n === 1 ? `*Parcela única:* ${rs(pmt)}` : `*Parcelas:* ${n} × ${rs(pmt)} (mensais)`,
-    `*1º vencimento:* ${fmtData(op.cheques[0].venc)}`];
-  if (n > 1) L.push(`*Último vencimento:* ${fmtData(ult)}`);
+  const L = [nome ? `Fala, ${nome}, blz?` : 'Fala, blz?', '', 'Segue a proposta do empréstimo:', '', `*Valor:* ${rs(T.desembolso)}`];
+  if (iguais){
+    L.push(n === 1 ? `*Parcela única:* ${rs(pmt)}` : `*Parcelas:* ${n} × ${rs(pmt)} (mensais)`, `*1º vencimento:* ${fmtData(op.cheques[0].venc)}`);
+    if (n > 1) L.push(`*Último vencimento:* ${fmtData(ult)}`);
+  } else { L.push('*Parcelas:*'); op.cheques.forEach(c => L.push(`• ${fmtData(c.venc)}: ${rs(c.valor)}`)); }
   L.push(`*Total a pagar:* ${rs(T.valor)}`, '', 'Posso seguir com a operação?');
   if (limpaNome(assinatura)) L.push('', limpaNome(assinatura));
   return L.join('\n');
