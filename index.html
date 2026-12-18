@@ -412,6 +412,12 @@ body.aba-desconto .modo-calc{display:flex}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);z-index:50;background:var(--pri-esc);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 32px)}
 .toast.vis{opacity:1;transform:translate(-50%,0)}
 @media (max-width:1020px){ body.aba-desconto .toast{bottom:100px} }
+.modalidade{margin:0 0 14px;width:fit-content;max-width:100%}
+.sem-prazo{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;cursor:pointer}
+.sem-prazo input{width:18px;height:18px;accent-color:var(--pri)}
+body.emp-juros .dica-price{display:none!important}
+.selo-tipo.juros{color:var(--pri)}
+.linha .num{white-space:nowrap} .linha .rot{min-width:0} .barra:empty{display:none}
 .selo-tipo{display:inline-block;vertical-align:middle;font-size:11px;font-weight:700;padding:1px 8px;margin-left:4px;border-radius:99px;background:var(--cara2);color:var(--c-juros)}
 @media (max-width:760px){ .modo-calc .ops-filtro{flex:1} .modo-calc .ops-filtro button{flex:1;padding:8px 6px} }
 @media print{ .modo-calc{display:none!important} }
@@ -523,11 +529,13 @@ body.aba-desconto .modo-calc{display:flex}
     <div class="card">
       <div class="card-tit"><span class="passo">1</span><h2>Condições do empréstimo</h2>
         <button class="btn limpar-op ac" id="e-limpar-topo" title="Descarta o empréstimo em andamento (não aceito) e começa outro"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Limpar empréstimo</button></div>
+      <div class="ops-filtro modalidade" id="e-modalidade"><button data-m="price" class="ativo">Parcelas iguais (Price)</button><button data-m="juros">Só juros, principal no fim</button></div>
       <div class="campos">
         <label class="f"><span>Valor emprestado</span><div class="inp grande"><i>R$</i><input id="e-valor" class="dir num" inputmode="decimal" placeholder="0,00"></div></label>
         <label class="f"><span>Taxa de juros</span><div class="inp"><input id="e-taxa" class="dir" inputmode="decimal"><i>% a.m.</i></div><small id="e-taxa-nota">Padrão: 4% ao mês</small></label>
-        <label class="f"><span>Parcelas</span><div class="inp"><input id="e-parcelas" class="dir" inputmode="numeric"><i>mensais</i></div></label>
-        <label class="f"><span>Valor da parcela</span><div class="inp"><i>R$</i><input id="e-pmt" class="dir num" inputmode="decimal"></div><small id="e-pmt-nota">Opcional: digite para definir o valor</small></label>
+        <label class="f" id="e-parcelas-f"><span id="e-parcelas-rot">Parcelas</span><div class="inp"><input id="e-parcelas" class="dir" inputmode="numeric"><i id="e-parcelas-un">mensais</i></div><small id="e-parcelas-nota"></small></label>
+        <div class="f oculto" id="e-semprazo-f"><span>Prazo</span><label class="sem-prazo"><input type="checkbox" id="e-semprazo"> Sem data para acabar</label><small>O principal é pago quando o cliente quitar</small></div>
+        <label class="f" id="e-pmt-f"><span>Valor da parcela</span><div class="inp"><i>R$</i><input id="e-pmt" class="dir num" inputmode="decimal"></div><small id="e-pmt-nota">Opcional: digite para definir o valor</small></label>
         <label class="f"><span>Data do empréstimo</span><div class="inp"><input type="date" id="e-aceite"></div></label>
         <label class="f"><span>1º vencimento</span><div class="inp"><input type="date" id="e-primeiro"></div><small>Padrão: 1 mês após o empréstimo</small></label>
       </div>
@@ -543,13 +551,13 @@ body.aba-desconto .modo-calc{display:flex}
     </div>
 
     <div class="card">
-      <div class="card-tit"><span class="passo">2</span><h2>Parcelas (tabela Price)</h2>
+      <div class="card-tit"><span class="passo">2</span><h2 id="e-tab-tit">Parcelas (tabela Price)</h2>
         <button class="btn lev ac oculto" id="e-desfazer" title="Apaga os valores digitados e volta às parcelas calculadas pela taxa">↺ Voltar às parcelas calculadas</button></div>
-      <p class="mut so-mouse" style="font-size:12px;margin:-6px 0 10px">Para mudar o valor de uma parcela, clique nele e digite. As demais são recalculadas.</p>
-      <p class="mut so-toque-txt" style="font-size:12px;margin:-6px 0 10px">Para mudar o valor de uma parcela, toque nele e digite. As demais são recalculadas.</p>
+      <p class="mut so-mouse dica-price" style="font-size:12px;margin:-6px 0 10px">Para mudar o valor de uma parcela, clique nele e digite. As demais são recalculadas.</p>
+      <p class="mut so-toque-txt dica-price" style="font-size:12px;margin:-6px 0 10px">Para mudar o valor de uma parcela, toque nele e digite. As demais são recalculadas.</p>
       <div id="e-aviso"></div>
       <div class="rolar"><table class="tabela" id="e-tabela"></table></div>
-      <p class="mut" style="font-size:12px;margin:10px 0 0">Parcelas iguais (ou com os valores digitados), com juros compostos sobre o saldo devedor. Parcela paga com atraso: juros simples por dia sobre o valor em aberto, como nos cheques.</p>
+      <p class="mut" style="font-size:12px;margin:10px 0 0" id="e-tab-nota">Parcelas iguais (ou com os valores digitados), com juros compostos sobre o saldo devedor. Parcela paga com atraso: juros simples por dia sobre o valor em aberto, como nos cheques.</p>
     </div>
   </div>
 
@@ -676,6 +684,16 @@ body.aba-desconto .modo-calc{display:flex}
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg-quit">
+  <div class="dlg-c">
+    <h2>Quitar valor emprestado</h2>
+    <p class="mut" style="margin:0 0 12px;font-size:13px" id="qt-sub"></p>
+    <label class="f" style="max-width:220px"><span>Data da quitação</span><div class="inp"><input type="date" id="qt-data"></div></label>
+    <div class="linhas" id="qt-calc" style="margin-top:12px"></div>
+    <p class="mut" style="font-size:12px;margin:10px 0 0" id="qt-nota"></p>
+    <div class="dlg-acts"><button class="btn lev" id="qt-fechar">Cancelar</button><button class="btn pri" id="qt-ok">Continuar para o pagamento</button></div>
+  </div>
+</dialog>
 <dialog id="dlg-pag">
   <div class="dlg-c">
     <h2>Registrar pagamento</h2>
@@ -786,6 +804,12 @@ body.aba-desconto .modo-calc{display:flex}
       <li><b>Parcela com valor digitado</b>: fica com o valor digitado e as demais são recalculadas, iguais entre si, para quitar o empréstimo à taxa informada. Com todas digitadas, a taxa passa a ser a <b>taxa efetiva</b> que essas parcelas representam</li>
       <li>Parcela vencida e não paga: mesma regra do cheque vencido (juros simples por dia sobre o valor em aberto)</li>
       <li>Os juros de cada parcela entram na receita no mês em que a parcela é paga</li>
+    </ul>
+    <h3>Empréstimo só de juros</h3>
+    <ul>
+      <li><b>Juros por mês</b> = <code>valor emprestado × taxa</code>. Ex.: R$ 10.000,00 a 4% = R$ 400,00 por mês</li>
+      <li>Com prazo: no último mês, a parcela é <code>juros + valor emprestado</code></li>
+      <li>Sem prazo: uma parcela de juros por mês, sem fim, até a quitação. Na quitação: <code>valor emprestado + valor emprestado × taxa ÷ 30 × dias desde o último vencimento de juros</code></li>
     </ul>
     <h3>Resultado (lucratividade)</h3>
     <ul>
@@ -899,6 +923,29 @@ function calcParcelas(valor, taxa, n, primeiro, fixas = {}){
   const soma = c => centavos(linhas.reduce((s,l) => s + l[c], 0));
   return {pmt: vals.every(v => v === vals[0]) ? vals[0] : null, linhas, taxa, taxaCalculada,
     total: {valor: soma('valor'), juros: soma('juros'), amort: soma('amort'), desembolso: valor, adval: 0, tarifa: 0, iof: 0}};
+}
+/* Totais de uma lista de parcelas */
+function totalLinhas(linhas, valor){
+  const soma = c => centavos(linhas.reduce((s,l) => s + (l[c] || 0), 0));
+  return {valor: soma('valor'), juros: soma('juros'), amort: soma('amort'), desembolso: valor, adval: 0, tarifa: 0, iof: 0};
+}
+/* Empréstimo só de juros (pedido do usuário, 18/12/2026): todo mês o cliente paga só os juros (valor × taxa)
+   e o valor emprestado é pago no fim — junto com a última parcela, quando há prazo (comPrincipal = true),
+   ou na quitação, quando não há prazo (as parcelas de juros seguem mês a mês até lá). */
+function calcSoJuros(valor, taxa, meses, primeiro, comPrincipal){
+  const j = centavos(valor * taxa), linhas = [];
+  for (let k = 0; k < meses; k++){
+    const fim = comPrincipal && k === meses - 1;
+    linhas.push({venc: somaMeses(primeiro, k), valor: centavos(j + (fim ? valor : 0)), juros: j, amort: fim ? valor : 0, saldo: fim ? 0 : valor, ...(fim ? {final: true} : {})});
+  }
+  return {pmt: j, linhas, total: totalLinhas(linhas, valor)};
+}
+/* Quitação do principal de um empréstimo só de juros sem prazo, na data escolhida:
+   valor emprestado + juros proporcionais aos dias desde o último vencimento de juros (taxa ÷ 30 por dia). */
+function calcQuitacao(valor, taxa, aceite, vencJuros, data){
+  const ultimo = vencJuros.filter(v => v <= data).sort().pop() || aceite;
+  const dias = Math.max(0, diasCorridos(ultimo, data)), juros = centavos(valor * taxa / 30 * dias);
+  return {ultimo, dias, juros, total: centavos(valor + juros)};
 }
 /* Parcelas todas iguais? */
 const parcelasIguais = cs => cs.every(c => c.valor === cs[0].valor);
@@ -1104,13 +1151,40 @@ $('#zap-op').onclick = () => abrirZap(operacaoAtual());
 const CHAVE_EMP = 'calcCheques.emprestimoEmAndamento', CHAVE_MODO = 'calcCheques.modoCalc';
 const PARCELAS_PADRAO = '6';
 const CAMPOS_E = ['valor','taxa','parcelas','aceite','primeiro'];
-function novoEmprestimo(){ const h = hoje(); return {cliente:{nome:'',doc:'',tel:'',end:''}, valor:'', taxa:TAXA_PADRAO, parcelas:PARCELAS_PADRAO, aceite:h, primeiro:somaMeses(h, 1), primeiroManual:false, aceiteManual:false, fixas:{}, pmtTodas:''}; }
+function novoEmprestimo(){ const h = hoje(); return {cliente:{nome:'',doc:'',tel:'',end:''}, valor:'', taxa:TAXA_PADRAO, parcelas:PARCELAS_PADRAO, aceite:h, primeiro:somaMeses(h, 1), primeiroManual:false, aceiteManual:false, fixas:{}, pmtTodas:'', modalidade:'price', semPrazo:false}; }
+const ehSoJuros = o => o?.modalidade === 'juros';
+/* Quantas parcelas mensais de juros já devem existir: todas até o primeiro vencimento a partir de hoje */
+function mesesAteHoje(primeiro, ate = hoje()){ let k = 0; while (somaMeses(primeiro, k) < ate && k < 1200) k++; return k + 1; }
 let emp = (() => { try { return {...novoEmprestimo(), ...JSON.parse(localStorage.getItem(CHAVE_EMP))}; } catch(e){ return novoEmprestimo(); } })();
 function salvarEmp(){ try { localStorage.setItem(CHAVE_EMP, JSON.stringify(emp)); } catch(e){} }
 let modoCalc = (() => { try { return localStorage.getItem(CHAVE_MODO) === 'emp' ? 'emp' : 'cheques'; } catch(e){ return 'cheques'; } })();
 const ehEmp = o => o?.tipo === 'emprestimo';
 /* "cheque 2" ou "parcela 2/6" */
-function rotuloItem(o, i, maiuscula){ const t = ehEmp(o) ? `parcela ${i+1}/${o.cheques.length}` : `cheque ${i+1}`; return maiuscula ? t[0].toUpperCase() + t.slice(1) : t; }
+function rotuloItem(o, i, maiuscula){
+  const c = o.cheques?.[i];
+  const t = !ehEmp(o) ? `cheque ${i+1}` : o.semPrazo ? (c?.final ? 'quitação do valor emprestado' : `juros ${c ? fmtData(c.venc).slice(3) : i+1}`) : `parcela ${i+1}/${o.cheques.length}`;
+  return maiuscula ? t[0].toUpperCase() + t.slice(1) : t;
+}
+/* Descrição da parcela para mensagens: "parcela 2/6", "parcela de juros de 03/2027", "quitação do valor emprestado" */
+function descItem(o, i){
+  const c = o.cheques[i];
+  return o.semPrazo ? (c.final ? 'quitação do valor emprestado' : `parcela de juros de ${fmtData(c.venc).slice(3)}`) : `parcela ${i+1}/${o.cheques.length}`;
+}
+/* Empréstimo só de juros sem prazo: acrescenta as parcelas mensais de juros que já venceram ou vencem a seguir.
+   Todos os aparelhos geram as mesmas parcelas (mesmas datas e valores), por isso não precisa compartilhar. */
+function estenderSemPrazo(){
+  let ops; try { ops = carregarOps(); } catch(e){ return; }
+  let mudou = false;
+  for (const o of ops){
+    if (!o.semPrazo || o.encerradoEm || o.excluida || !o.params?.primeiro) continue;
+    let k = o.cheques.length, add = false;
+    while ((!o.cheques.length || o.cheques[o.cheques.length - 1].venc < hoje()) && k < 1200){
+      o.cheques.push({venc: somaMeses(o.params.primeiro, k), valor: o.pmt, juros: o.pmt, amort: 0, saldo: o.params.valor}); k++; add = true;
+    }
+    if (add){ o.total = totalLinhas(o.cheques, o.params.valor); mudou = true; }
+  }
+  if (mudou) try { salvarOps(ops); } catch(e){}
+}
 function aplicarModo(){
   const naCalc = document.body.classList.contains('aba-desconto');
   $('#aba-desconto').classList.toggle('oculto', !naCalc || modoCalc === 'emp');
@@ -1130,6 +1204,9 @@ function ligarEmp(){
   }; });
   CAMPOS_C.forEach(k => { const el = $('#e-'+k); el.value = emp.cliente[k] || ''; el.oninput = () => { emp.cliente[k] = el.value; resumoClienteEmp(); salvarEmp(); }; });
   // valor da parcela digitado no formulário: vale para todas as parcelas; apagado, volta ao cálculo pela taxa
+  document.querySelectorAll('#e-modalidade button').forEach(b => b.onclick = () => { emp.modalidade = b.dataset.m; calcularEmp(); });
+  $('#e-semprazo').checked = !!emp.semPrazo;
+  $('#e-semprazo').onchange = () => { emp.semPrazo = $('#e-semprazo').checked; calcularEmp(); };
   $('#e-pmt').oninput = () => { emp.pmtTodas = num($('#e-pmt').value) > 0 ? $('#e-pmt').value : ''; emp.fixas = {}; calcularEmp(); };
   resumoClienteEmp();
 }
@@ -1137,6 +1214,16 @@ function resumoClienteEmp(){ $('#e-resumo-cliente').textContent = emp.cliente.no
 /* Retrato do empréstimo da tela, no mesmo formato de uma operação aceita */
 function emprestimoAtual(){
   const valor = num(emp.valor), taxa = pct(emp.taxa), n = Math.trunc(num(emp.parcelas));
+  if (emp.modalidade === 'juros'){
+    const sp = !!emp.semPrazo;
+    const ok = valor > 0 && taxa >= 0 && !!emp.aceite && !!emp.primeiro && (sp || (n >= 1 && n <= 360));
+    const r = ok ? (sp ? calcSoJuros(valor, taxa, mesesAteHoje(emp.primeiro), emp.primeiro, false) : calcSoJuros(valor, taxa, n, emp.primeiro, true)) : null;
+    return {tipo:'emprestimo', modalidade:'juros', ...(sp ? {semPrazo:true} : {}), cliente:{...emp.cliente},
+      paramsTxt:{aceite:emp.aceite, taxa:emp.taxa, valor:brl(valor), parcelas: sp ? '' : String(n), primeiro:emp.primeiro, modalidade:'juros', ...(sp ? {semPrazo:true} : {})},
+      params:{aceite:emp.aceite, taxa, valor, parcelas: sp ? null : n, primeiro:emp.primeiro},
+      cheques: r ? r.linhas : [], pmt: r ? r.pmt : 0, erro:'', taxaCalculada:false,
+      total: r ? r.total : {valor:0, juros:0, amort:0, desembolso:0, adval:0, tarifa:0, iof:0}, incompletos:0};
+  }
   const fixasTxt = Object.fromEntries(Object.entries(fixasEmp(n)).filter(([k, v]) => +k < n && num(v) > 0));
   const fixas = Object.fromEntries(Object.entries(fixasTxt).map(([k, v]) => [k, num(v)]));
   const ok = valor > 0 && n >= 1 && n <= 360 && taxa >= 0 && !!emp.aceite && !!emp.primeiro;
@@ -1154,12 +1241,62 @@ function fixasEmp(n = Math.trunc(num(emp.parcelas))){
 }
 function avisosEmp(){
   const av = [], n = num(emp.parcelas);
-  if (emp.parcelas !== '' && (n < 1 || n > 360 || n !== Math.trunc(n))) av.push('Informe um número inteiro de parcelas, de 1 a 360.');
+  if (!(emp.modalidade === 'juros' && emp.semPrazo) && emp.parcelas !== '' && (n < 1 || n > 360 || n !== Math.trunc(n)))
+    av.push(emp.modalidade === 'juros' ? 'Informe o prazo em meses (de 1 a 360) ou marque “Sem data para acabar”.' : 'Informe um número inteiro de parcelas, de 1 a 360.');
   if (emp.aceite && emp.primeiro && emp.primeiro <= emp.aceite) av.push('O 1º vencimento deve ser depois da data do empréstimo.');
   return av;
 }
+/* Mostra os campos da modalidade escolhida; devolve true na modalidade só juros */
+function aplicarModalidadeEmp(){
+  const j = emp.modalidade === 'juros', sp = j && !!emp.semPrazo;
+  document.body.classList.toggle('emp-juros', j);
+  document.querySelectorAll('#e-modalidade button').forEach(b => b.classList.toggle('ativo', b.dataset.m === (j ? 'juros' : 'price')));
+  $('#e-semprazo-f').classList.toggle('oculto', !j);
+  $('#e-parcelas-f').classList.toggle('oculto', sp);
+  $('#e-pmt-f').classList.toggle('oculto', j);
+  $('#e-parcelas-rot').textContent = j ? 'Prazo' : 'Parcelas';
+  $('#e-parcelas-un').textContent = j ? 'meses' : 'mensais';
+  $('#e-parcelas-nota').textContent = j ? 'No último mês: juros + valor emprestado' : '';
+  $('#e-tab-tit').textContent = j ? 'Parcelas de juros' : 'Parcelas (tabela Price)';
+  $('#e-tab-nota').textContent = j ? 'Todo mês o cliente paga só os juros (valor emprestado × taxa). O valor emprestado é pago no fim: no último mês, se há prazo, ou na quitação, se não há. Parcela paga com atraso: juros simples por dia sobre o valor em aberto, como nos cheques.'
+    : 'Parcelas iguais (ou com os valores digitados), com juros compostos sobre o saldo devedor. Parcela paga com atraso: juros simples por dia sobre o valor em aberto, como nos cheques.';
+  $('#e-aceitar').textContent = '✓ Aceitar empréstimo';
+  return j;
+}
+function calcularEmpJuros(){
+  const o = emprestimoAtual(), av = avisosEmp(), sp = !!emp.semPrazo, T = o.total, n = o.cheques.length;
+  const pronto = n > 0 && !av.length;
+  const taxaEl = $('#e-taxa'); taxaEl.disabled = false; if (document.activeElement !== taxaEl) taxaEl.value = emp.taxa;
+  $('#e-taxa-nota').textContent = 'Padrão: 4% ao mês'; $('#e-desfazer').classList.add('oculto');
+  $('#e-aviso').innerHTML = av.length ? `<div class="aviso"><span>⚠</span><span>${av.join('<br>')}</span></div>` : '';
+  $('#e-parcela').previousElementSibling.textContent = 'Juros por mês';
+  $('#e-parcela').textContent = rs(o.pmt); $('#e-parcela').style.fontSize = '';
+  const ult = o.cheques[n-1];
+  $('#e-sub').textContent = !n ? 'Informe o valor e o prazo' : sp ? 'Sem prazo · o valor emprestado é pago na quitação' : `${n} ${n===1?'mês':'meses'} · no último, juros + valor emprestado (${rs(ult.valor)})`;
+  $('#e-barra').innerHTML = n && !sp && T.valor > 0 ? [[T.desembolso,'--c-liq'],[T.juros,'--c-juros']].map(([v,c]) => `<div style="width:${v/T.valor*100}%;background:var(${c})"></div>`).join('') : '';
+  const linha = (rot,v,cor,cls='') => `<div class="linha ${cls}"><span class="rot">${cor?`<span class="bol" style="background:var(${cor})"></span>`:''}${rot}</span><span class="num">${v}</span></div>`;
+  $('#e-resumo').innerHTML = linha('Valor emprestado', rs(T.desembolso), '--c-liq') + linha('Juros por mês', '+ ' + rs(o.pmt), '--c-juros')
+    + (sp ? linha('Juros em 12 meses', '+ ' + rs(centavos(o.pmt * 12))) + linha('Valor emprestado', 'na quitação', '', 'tot')
+          : linha(`Juros em ${n} ${n===1?'mês':'meses'}`, '+ ' + rs(T.juros)) + linha('Total a receber', rs(T.valor), '', 'tot'))
+    + `<div class="kpis">
+        <div class="kpi"><span>Taxa</span><b class="num">${n ? fmtNum(num(emp.taxa), 2) + '%' : '—'}</b></div>
+        <div class="kpi"><span>Prazo</span><b class="num">${!n ? '—' : sp ? 'Aberto' : n + (n===1?' mês':' meses')}</b></div>
+        <div class="kpi"><span>${sp ? '1º venc.' : 'Última'}</span><b class="num">${!n ? '—' : sp ? fmtData(emp.primeiro).slice(0,5) : fmtData(ult.venc).slice(3)}</b></div>
+      </div>`;
+  const linhas = !n ? [] : sp ? calcSoJuros(num(emp.valor), pct(emp.taxa), 12, emp.primeiro, false).linhas : o.cheques;
+  $('#e-tabela').innerHTML = linhas.length ? `<thead><tr><th>#</th><th>Vencimento</th><th class="n">Parcela</th><th class="n">Juros</th><th class="n">Valor emprestado</th><th class="n">Saldo devedor</th></tr></thead><tbody>`
+      + linhas.map((c,i) => `<tr><td>${i+1}</td><td>${fmtData(c.venc)}</td><td class="n num">${c.final ? '<b>' + brl(c.valor) + '</b>' : brl(c.valor)}</td><td class="n num">${brl(c.juros)}</td><td class="n num">${c.amort ? brl(c.amort) : '—'}</td><td class="n num">${brl(c.saldo)}</td></tr>`).join('')
+      + (sp ? `</tbody><tfoot><tr><td colspan="6" class="mut" style="white-space:normal;font-weight:400">Segue todo mês, no mesmo dia, até o cliente quitar o valor emprestado (em Operações aceitas › Quitar valor emprestado).</td></tr></tfoot>`
+            : `</tbody><tfoot><tr><td colspan="2">Total</td><td class="n num">${brl(T.valor)}</td><td class="n num">${brl(T.juros)}</td><td class="n num">${brl(T.amort)}</td><td></td></tr></tfoot>`)
+    : '<tbody><tr><td class="mut" style="white-space:normal">Informe o valor emprestado, a taxa e o prazo.</td></tr></tbody>';
+  $('#e-aceitar').disabled = !pronto; $('#e-zap').disabled = !pronto;
+  $('#e-aceitar').title = pronto ? 'Guardar este empréstimo em “Operações aceitas”' : 'Informe o valor, a taxa e o prazo';
+  if (modoCalc === 'emp'){ $('#bm-rot').textContent = 'Juros por mês'; $('#bm-liquido').textContent = rs(o.pmt);
+    $('#bm-sub').textContent = !n ? 'Informe valor e prazo' : sp ? 'sem prazo · principal na quitação' : `${n} meses · total ${rs(T.valor)}`; }
+}
 function calcularEmp(){
   salvarEmp();
+  if (aplicarModalidadeEmp()) return calcularEmpJuros();
   const o = emprestimoAtual(), T = o.total, n = o.cheques.length, av = [...avisosEmp(), ...(o.erro ? [o.erro] : [])];
   $('#e-aviso').innerHTML = av.length ? `<div class="aviso"><span>⚠</span><span>${av.join('<br>')}</span></div>` : '';
   const iguais = n && parcelasIguais(o.cheques), vals = o.cheques.map(c => c.valor), nFix = o.cheques.filter(c => c.fixa).length;
@@ -1299,7 +1436,12 @@ function abrirAceite(){
   atualizarNomeFinal();
   const T = opPendente.total, n = opPendente.cheques.length;
   const linha = (a,b,cls='') => `<div class="linha ${cls}"><span class="rot">${a}</span><span class="num">${b}</span></div>`;
-  $('#ac-resumo').innerHTML = E
+  $('#ac-resumo').innerHTML = E && ehSoJuros(opPendente)
+    ? linha('Data do empréstimo', fmtData(opPendente.paramsTxt.aceite)) + linha('Modalidade', 'Só juros')
+      + linha('Juros por mês', rs(opPendente.pmt)) + linha('1º vencimento', fmtData(opPendente.cheques[0].venc))
+      + linha('Prazo', opPendente.semPrazo ? 'Sem data para acabar' : plural(n, 'mês', 'meses'))
+      + linha('Valor emprestado', rs(T.desembolso), 'tot')
+    : E
     ? linha('Data do empréstimo', fmtData(opPendente.paramsTxt.aceite)) + linha('Parcelas', parcelasIguais(opPendente.cheques) ? `${n} × ${rs(opPendente.cheques[0].valor)}` : `${n} (valores diferentes)`)
       + (opPendente.taxaCalculada ? linha('Taxa efetiva', fmtNum(opPendente.params.taxa * 100, 4) + '% a.m.') : '')
       + linha('1º vencimento', fmtData(opPendente.cheques[0].venc)) + linha('Valor emprestado', rs(T.desembolso))
@@ -1345,7 +1487,7 @@ function novaOperacao(){
   $('#foto-status').innerHTML = ''; ligarCabecalho(); montarDesc();
 }
 function irParaAba(a){ document.querySelector(`.abas button[data-aba=${a}]`).click(); }
-function atualizarContOps(){ $('#n-ops').textContent = opsAtivas().length; $('#n-ops').classList.toggle('zero', !opsAtivas().length); const nv = chequesVencidos().length; $('#n-venc').textContent = nv; $('#n-venc').classList.toggle('zero', !nv); }
+function atualizarContOps(){ estenderSemPrazo(); $('#n-ops').textContent = opsAtivas().length; $('#n-ops').classList.toggle('zero', !opsAtivas().length); const nv = chequesVencidos().length; $('#n-venc').textContent = nv; $('#n-venc').classList.toggle('zero', !nv); }
 
 /* Situação de cada cheque e da operação (controle de pagamento) */
 const plural = (n, um, varios) => `${n} ${n===1?um:varios}`;
@@ -1388,7 +1530,7 @@ function chequesVencidos(ops = opsAtivas(), ate = hoje()){
 }
 function statusOp(o){
   const n = o.cheques.length, pagos = o.cheques.filter(c => c.pagoEm).length;
-  if (pagos === n) return {cls:'quitada', txt:'✓ Quitada', pagos, n};
+  if (pagos === n && !(o.semPrazo && !o.encerradoEm)) return {cls:'quitada', txt:'✓ Quitada', pagos, n};
   if (o.cheques.some(c => !c.pagoEm && c.venc < hoje())) return {cls:'atraso', txt:'Em atraso', pagos, n};
   return {cls:'emaberto', txt:'Em aberto', pagos, n};
 }
@@ -1405,6 +1547,7 @@ function marcarPagamento(id, i, data){
 let filtroOps = 'todas';
 const opsAbertas = new Set();
 function renderOps(){
+  estenderSemPrazo();
   const todas = opsAtivas().sort((a,b) => b.aceitaEm.localeCompare(a.aceitaEm));
   const q = chaveNome($('#ops-busca').value);
   let ops = q ? todas.filter(o => chaveNome([o.nome, o.cliente?.nome, ehEmp(o) ? 'empréstimo emprestimo' : '', ...o.cheques.flatMap(c=>[c.sacador,c.numero,c.doc])].join(' ')).includes(q)) : todas;
@@ -1425,10 +1568,10 @@ function renderOps(){
     : !ops.length ? '<div class="vazio-ops">Nenhuma operação encontrada.</div>'
     : ops.map(o => { const P = o.paramsTxt, T = o.total, so = statusOp(o), E = ehEmp(o); return `<div class="op ${so.cls}${opsAbertas.has(o.id)?' aberto':''}" data-id="${esc(o.id)}">
       <div class="op-main">
-        <div class="op-nome"><b>${esc(o.nome)}${E?' <span class="selo-tipo">Empréstimo</span>':''}</b><small>${E?'Aceito':'Aceita'} em ${dt(o.aceitaEm)}${o.aceitaPor?' por '+esc(o.aceitaPor):''}</small></div>
+        <div class="op-nome"><b>${esc(o.nome)}${E?' <span class="selo-tipo">Empréstimo</span>':''}${ehSoJuros(o)?` <span class="selo-tipo juros">Só juros${o.semPrazo ? (o.encerradoEm ? ' · quitado' : ' · sem prazo') : ''}</span>`:''}</b><small>${E?'Aceito':'Aceita'} em ${dt(o.aceitaEm)}${o.aceitaPor?' por '+esc(o.aceitaPor):''}</small></div>
         <div class="out"><span>Situação</span><b><span class="selo-op ${so.cls}">${so.txt}</span>${so.cls!=='quitada'?` <small class="mut">${so.pagos} de ${so.n} ${E?'pagas':'pagos'}</small>`:''}</b></div>
         <div class="out"><span>${E?'Data do empréstimo':'Data de aceite'}</span><b class="num">${fmtData(P.aceite)}</b></div>
-        <div class="out"><span>${E?'Total a receber':'Valor de face'}</span><b class="num">${rs(T.valor)}</b></div>
+        <div class="out"><span>${o.semPrazo && !o.encerradoEm ? 'Juros por mês' : E?'Total a receber':'Valor de face'}</span><b class="num">${rs(o.semPrazo && !o.encerradoEm ? o.pmt : T.valor)}</b></div>
         <div class="out liq"><span>${E?'Valor emprestado':'Líquido pago'}</span><b class="num">${rs(T.desembolso)}</b></div>
         <div class="acts"><button class="ic" data-acao="agenda" title="Adicionar os vencimentos à agenda"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span class="so-movel">Agenda</span></button><button class="ic rm excluir-op" data-acao="excluir-rapido" title="Excluir operação"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg><span class="so-movel">Excluir</span></button><button class="ic tg" title="Detalhes da operação"><svg class="seta" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><span class="so-movel">Detalhes</span></button></div>
       </div>
@@ -1444,7 +1587,7 @@ function renderOps(){
         <div class="rolar"><table class="tabela"><thead><tr><th>#</th><th>Vencimento</th><th>Emitente</th><th>Banco / Ag. / Conta</th><th>Nº</th><th class="n">Valor</th><th class="n">Prazo</th><th class="n">Juros</th><th class="n">IOF</th><th class="n">Líquido</th></tr></thead><tbody>
         ${o.cheques.map((c,i)=>`<tr><td>${i+1}</td><td>${fmtData(c.venc)}</td><td>${esc(c.sacador)}</td><td>${esc([c.banco,c.agencia,c.conta].filter(Boolean).join(' / '))}</td><td>${esc(c.numero)}</td><td class="n num">${brl(c.valor)}</td><td class="n num">${c.prazo} d</td><td class="n num">${brl(c.juros)}</td><td class="n num">${brl(c.iof)}</td><td class="n num">${brl(c.desembolso)}</td></tr>`).join('')}
         </tbody><tfoot><tr><td colspan="5">Total</td><td class="n num">${brl(T.valor)}</td><td></td><td class="n num">${brl(T.juros)}</td><td class="n num">${brl(T.iof)}</td><td class="n num">${brl(T.desembolso)}</td></tr></tfoot></table></div>`}
-        <div class="acoes"><button class="btn" data-acao="agenda2">Adicionar à agenda</button><button class="btn" data-acao="zap">Mensagem para o cliente</button><button class="btn" data-acao="reabrir">Reabrir cópia na calculadora</button><button class="btn perigo" data-acao="excluir">Excluir</button></div>
+        <div class="acoes">${o.semPrazo && !o.encerradoEm ? '<button class="btn pri" data-acao="quitar">Quitar valor emprestado</button>' : ''}<button class="btn" data-acao="agenda2">Adicionar à agenda</button><button class="btn" data-acao="zap">Mensagem para o cliente</button><button class="btn" data-acao="reabrir">Reabrir cópia na calculadora</button><button class="btn perigo" data-acao="excluir">Excluir</button></div>
       </div></div>`; }).join('');
   $('#ops-lista').querySelectorAll('.op').forEach(div => {
     const id = div.dataset.id;
@@ -1467,11 +1610,16 @@ function renderOps(){
     div.querySelector('[data-acao=excluir-rapido]').onclick = e => { e.stopPropagation(); excluirOp(id); };
     div.querySelector('[data-acao=agenda]').onclick = e => { e.stopPropagation(); abrirAgenda(id); };
     div.querySelector('[data-acao=agenda2]').onclick = () => abrirAgenda(id);
+    div.querySelector('[data-acao=quitar]')?.addEventListener('click', () => abrirQuitacao(id));
   });
 }
 /* Detalhes de um empréstimo aceito: condições e tabela Price */
 function detalheEmp(o){
   const P = o.paramsTxt, T = o.total, n = o.cheques.length;
+  if (ehSoJuros(o)) return `<div class="params">${o.cliente?.nome?`Cliente: <b>${esc(o.cliente.nome)}</b>${o.cliente.doc?' · '+esc(o.cliente.doc):''} · `:''}Taxa: <b>${esc(P.taxa)}% a.m.</b> · Só juros: <b>${rs(o.pmt)} por mês</b> · ${o.semPrazo ? (o.encerradoEm ? `valor emprestado quitado em <b>${fmtData(o.encerradoEm)}</b>` : 'sem prazo; o valor emprestado é pago na quitação') : `${n} meses; valor emprestado no último`}</div>
+    <div class="rolar"><table class="tabela"><thead><tr><th>#</th><th>Vencimento</th><th class="n">Parcela</th><th class="n">Juros</th><th class="n">Valor emprestado</th></tr></thead><tbody>
+    ${o.cheques.map((c,i)=>`<tr><td>${c.final && o.semPrazo ? 'Quitação' : i+1}</td><td>${fmtData(c.venc)}</td><td class="n num">${brl(c.valor)}</td><td class="n num">${brl(c.juros)}</td><td class="n num">${c.amort ? brl(c.amort) : '—'}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="2">Total${o.semPrazo && !o.encerradoEm ? ' até agora' : ''}</td><td class="n num">${brl(T.valor)}</td><td class="n num">${brl(T.juros)}</td><td class="n num">${T.amort ? brl(T.amort) : '—'}</td></tr></tfoot></table></div>`;
   return `<div class="params">${o.cliente?.nome?`Cliente: <b>${esc(o.cliente.nome)}</b>${o.cliente.doc?' · '+esc(o.cliente.doc):''} · `:''}${P.taxaCalculada?'Taxa efetiva':'Taxa'}: <b>${esc(P.taxa)}% a.m.</b> · ${parcelasIguais(o.cheques) ? `<b>${n} × ${rs(o.cheques[0].valor)}</b>` : `<b>${n} parcelas</b> (valores diferentes)`}${P.fixas ? ' · valores digitados' : ' (tabela Price)'}</div>
     <div class="rolar"><table class="tabela"><thead><tr><th>#</th><th>Vencimento</th><th class="n">Parcela</th><th class="n">Juros</th><th class="n">Amortização</th><th class="n">Saldo devedor</th></tr></thead><tbody>
     ${o.cheques.map((c,i)=>`<tr><td>${i+1}</td><td>${fmtData(c.venc)}</td><td class="n num">${brl(c.valor)}</td><td class="n num">${brl(c.juros)}</td><td class="n num">${brl(c.amort)}</td><td class="n num">${brl(c.saldo)}</td></tr>`).join('')}
@@ -1482,7 +1630,7 @@ function reabrirOp(id){
   if (ehEmp(o)){
     if (temEmpDigitado() && !confirm(`Substituir o empréstimo que está na calculadora por uma cópia de “${o.nome}”?\n\nO empréstimo aceito continua guardado como está; se aceitar a cópia, ela vira um novo empréstimo.`)) return;
     const P = o.paramsTxt;
-    emp = {cliente:{nome:'',doc:'',tel:'',end:'', ...o.cliente}, valor:P.valor, taxa: P.taxaCalculada ? TAXA_PADRAO : P.taxa, parcelas:P.parcelas, aceite:P.aceite, primeiro:P.primeiro, primeiroManual:true, aceiteManual:true, fixas:{...(P.fixas || {})}, pmtTodas:''};
+    emp = {cliente:{nome:'',doc:'',tel:'',end:'', ...o.cliente}, valor:P.valor, taxa: P.taxaCalculada ? TAXA_PADRAO : P.taxa, aceite:P.aceite, primeiro:P.primeiro, primeiroManual:true, aceiteManual:true, fixas:{...(P.fixas || {})}, pmtTodas:'', modalidade: P.modalidade || 'price', semPrazo: !!P.semPrazo, parcelas: P.parcelas || PARCELAS_PADRAO};
     ligarEmp(); irParaAba('desconto'); trocarModo('emp'); return;
   }
   if (!confirm(`Substituir a operação que está na aba Desconto por uma cópia de “${o.nome}”?\n\nA operação aceita continua guardada como está; se aceitar a cópia, ela vira uma nova operação.`)) return;
@@ -1509,7 +1657,7 @@ function exportarCSV(){
   const dec = v => brl(v).replace(/\./g,'');
   const cab = ['Operação','Aceita em','Cliente','Data de aceite','Taxa % a.m.','Floating (dias)','Cheque','Vencimento','Emitente','CPF/CNPJ','Banco','Agência','Conta','Nº do cheque','Valor','Prazo (dias)','Juros','Ad valorem','Tarifa','IOF','Líquido','Pago em','Situação do cheque','Aceita por','Pago por','Tipo'];
   const linhas = ops.flatMap(o => o.cheques.map((c,i) => ehEmp(o) ? [o.nome, new Date(o.aceitaEm).toLocaleString('pt-BR'), o.cliente?.nome, fmtData(o.paramsTxt.aceite),
-    o.paramsTxt.taxa, '', `${i+1}/${o.cheques.length}`, fmtData(c.venc), '', o.cliente?.doc, '', '', '', '',
+    o.paramsTxt.taxa, '', o.semPrazo ? rotuloItem(o, i, true) : `${i+1}/${o.cheques.length}`, fmtData(c.venc), '', o.cliente?.doc, '', '', '', '',
     dec(c.valor), '', dec(c.juros), dec(0), dec(0), dec(0), dec(c.amort), fmtData(c.pagoEm||''), c.pagoEm ? 'Paga' : statusCheque(c, o).txt, o.aceitaPor, c.pagoEm ? c.pagoPor : '', 'Empréstimo (parcela; líquido = amortização)'].map(cel).join(';')
     : [o.nome, new Date(o.aceitaEm).toLocaleString('pt-BR'), o.cliente?.nome, fmtData(o.paramsTxt.aceite),
     o.paramsTxt.taxa, o.paramsTxt.floating, i+1, fmtData(c.venc), c.sacador, c.doc, c.banco, c.agencia, c.conta, c.numero,
@@ -1567,8 +1715,19 @@ function mesclarOps(locais, recebidas){
     const l = mapa.get(r.id);
     if (!l){ mapa.set(r.id, JSON.parse(JSON.stringify(r))); if (!r.excluida) res.novas.push(r.nome); continue; }
     if (r.excluida && !l.excluida){ Object.assign(l, {excluida:true, excluidaEm:r.excluidaEm, excluidaPor:r.excluidaPor}); res.exclusoes.push(l.nome); }
+    // empréstimo só de juros quitado em outro aparelho: adota a quitação (mantém as parcelas de juros até a data)
+    if (r.encerradoEm && !l.encerradoEm){
+      Object.assign(l, {encerradoEm:r.encerradoEm, encerradoPor:r.encerradoPor});
+      l.cheques = l.cheques.filter((c, i) => r.cheques[i] && !r.cheques[i].final && r.cheques[i].venc === c.venc);
+      res.pagamentos++;
+    }
     r.cheques.forEach((rc, i) => {
-      const lc = l.cheques[i]; if (!lc) return;
+      let lc = l.cheques[i];
+      if (!lc){ // parcela que só existe no arquivo recebido (juros de mês novo ou quitação)
+        if (l.encerradoEm && !rc.final) return;
+        l.cheques[i] = JSON.parse(JSON.stringify(rc)); return;
+      }
+      if (!!lc.final !== !!rc.final || lc.venc !== rc.venc) return; // posições diferentes: não mistura
       if ((rc.pagoAtualizadoEm || '') > (lc.pagoAtualizadoEm || '')){
         Object.assign(lc, {pagoEm:rc.pagoEm||null, pagoPor:rc.pagoPor||null, pagoAtualizadoEm:rc.pagoAtualizadoEm, pagoAlteradoPor:rc.pagoAlteradoPor||null, pagoPorQuitacao:!!rc.pagoPorQuitacao});
         res.pagamentos++;
@@ -1580,6 +1739,7 @@ function mesclarOps(locais, recebidas){
         else if (rp.excluido && !x.excluido){ Object.assign(x, {excluido:true, excluidoEm:rp.excluidoEm, excluidoPor:rp.excluidoPor}); res.pagamentos++; }
       }
     });
+    if (ehEmp(l)) l.total = totalLinhas(l.cheques, l.total.desembolso);
     if ((r.atualizadoEm || '') > (l.atualizadoEm || '')) l.atualizadoEm = r.atualizadoEm;
   }
   // Nomes repetidos entre computadores: a operação aceita depois recebe o próximo número (regra igual em todos os computadores)
@@ -1807,6 +1967,46 @@ function registrarPagamento(){
   $('#pg-ok').textContent = msg;
   $('#dlg-pag').close(); avisoRapido(`${msg}: ${rs(valor)} em ${fmtData(data)}`);
 }
+/* Quitação do valor emprestado (só juros, sem prazo): cria a parcela final na data escolhida,
+   retira as parcelas de juros posteriores ainda não pagas e abre o registro do pagamento */
+let quitAlvo = null;
+function previaQuitacao(o, data){
+  const juros = o.cheques.filter(c => !c.final);
+  return {...calcQuitacao(o.params.valor, taxaOp(o), o.paramsTxt.aceite, juros.map(c => c.venc), data),
+    retirar: juros.filter(c => c.venc > data && !c.pagoEm && !pagamentosValidos(c).length).length};
+}
+function abrirQuitacao(id){
+  const o = carregarOps().find(x => x.id === id); if (!o) return;
+  quitAlvo = id; $('#qt-data').value = hoje();
+  $('#qt-sub').textContent = `${o.nome} · valor emprestado ${rs(o.params.valor)} · juros de ${rs(o.pmt)} por mês`;
+  atualizarQuitacao(); $('#dlg-quit').showModal();
+}
+function atualizarQuitacao(){
+  const o = carregarOps().find(x => x.id === quitAlvo), data = $('#qt-data').value || hoje(), q = previaQuitacao(o, data);
+  const linha = (a,b,cls='') => `<div class="linha ${cls}"><span class="rot">${a}</span><span class="num">${b}</span></div>`;
+  $('#qt-calc').innerHTML = linha('Valor emprestado', rs(o.params.valor))
+    + linha(`Juros proporcionais (${plural(q.dias,'dia','dias')} desde ${fmtData(q.ultimo)})`, rs(q.juros)) + linha(`Total da quitação em ${fmtData(data)}`, rs(q.total), 'tot');
+  const pend = o.cheques.filter(c => !c.final && !c.pagoEm && c.venc <= data).length;
+  $('#qt-nota').textContent = [pend ? `Há ${plural(pend,'parcela de juros','parcelas de juros')} até esta data ainda em aberto: continua${pend===1?'':'m'} a receber à parte.` : '',
+    q.retirar ? `${plural(q.retirar,'parcela de juros posterior','parcelas de juros posteriores')} à data ${q.retirar===1?'será retirada':'serão retiradas'}.` : ''].filter(Boolean).join(' ');
+}
+function confirmarQuitacao(){
+  const data = $('#qt-data').value; if (!data){ $('#qt-data').focus(); return; }
+  const quem = garantirUsuario(); if (!quem) return;
+  const ops = carregarOps(), o = ops.find(x => x.id === quitAlvo); if (!o) return;
+  const q = previaQuitacao(o, data);
+  o.cheques = o.cheques.filter(c => !(c.venc > data && !c.final && !c.pagoEm && !pagamentosValidos(c).length));
+  o.cheques.push({venc: data, valor: q.total, juros: q.juros, amort: o.params.valor, saldo: 0, final: true});
+  Object.assign(o, {encerradoEm: data, encerradoPor: quem, atualizadoEm: agora(), total: totalLinhas(o.cheques, o.params.valor)});
+  salvarOps(ops); marcarPendente(true); $('#dlg-quit').close();
+  renderOps(); atualizarContOps();
+  abrirPagamento(o.id, o.cheques.length - 1, data);
+}
+(function ligarQuitacao(){
+  $('#qt-data').onchange = atualizarQuitacao; $('#qt-data').oninput = atualizarQuitacao;
+  $('#qt-fechar').onclick = () => $('#dlg-quit').close();
+  $('#qt-ok').onclick = confirmarQuitacao;
+})();
 /* Confirmação que aparece por alguns segundos no rodapé */
 let avisoTimer = null;
 function avisoRapido(t){
@@ -1848,7 +2048,7 @@ function renderCobranca(){
 function textoCobranca(op, i, assinatura, nomeCliente, modelo = modeloZap){
   const c = op.cheques[i], sit = situacaoCheque(c, taxaOp(op)), d = hoje(), E = ehEmp(op), n = op.cheques.length;
   if (modelo === 'renatin' && E){
-    const L = ['Fala ae sangue bom', `A parcela ${i+1} de ${n} do emprestimo no valor de ${rs(c.valor)} com vencimento em ${fmtData(c.venc)} nao foi paga`,
+    const L = ['Fala ae sangue bom', `A ${op.semPrazo ? descItem(op, i) : `parcela ${i+1} de ${n}`} do emprestimo no valor de ${rs(c.valor)} com vencimento em ${fmtData(c.venc)} nao foi paga`,
       `Com os juros de atraso ate hoje o valor fica ${rs(sit.devido)}`, 'Como vai ser o acerto patrao', assinatura || ''];
     return L.map(semPontuacao).filter(Boolean).join('\n');
   }
@@ -1859,7 +2059,7 @@ function textoCobranca(op, i, assinatura, nomeCliente, modelo = modeloZap){
   }
   const nome = limpaNome(nomeCliente).split(' ')[0];
   const L = [nome ? `Fala, ${nome}, blz?` : 'Fala, blz?', '',
-    E ? `A parcela ${i+1}/${n} do empréstimo, de ${rs(c.valor)}, com vencimento em ${fmtData(c.venc)}, ainda não foi paga.`
+    E ? `A ${descItem(op, i)} do empréstimo, de ${rs(c.valor)}, com vencimento em ${fmtData(c.venc)}, ainda não foi paga.`
       : `O cheque de ${rs(c.valor)}${c.numero ? ' (nº ' + c.numero + ')' : ''} com vencimento em ${fmtData(c.venc)} não foi compensado.`, ''];
   if (sit.recebido) L.push(`Já recebemos ${rs(sit.recebido)}; falta ${rs(sit.saldo)} do valor ${E ? 'da parcela' : 'do cheque'}.`);
   L.push(`Juros de atraso (${plural(sit.dias,'dia','dias')}): ${rs(sit.juros)}`, `*Valor para acerto hoje (${fmtData(d)}): ${rs(sit.devido)}*`, '', 'Como prefere acertar?');
@@ -1889,25 +2089,39 @@ function dobraICS(l){ // até 75 bytes por linha (UTF-8), sem partir caracteres 
   }
   out.push(atual); return out.join('\r\n');
 }
-function tituloEvento(op, c, i){ return `Venc. ${ehEmp(op) ? 'parcela' : 'cheque'} ${i+1}/${op.cheques.length} — ${op.nome} — ${rs(c.valor)}`; }
-function descricaoEvento(op, c){
-  if (ehEmp(op)){ const i = op.cheques.indexOf(c);
+function tituloEvento(op, c, i){
+  if (op.semPrazo) return `${c.final ? 'Quitação' : 'Juros ' + fmtData(c.venc).slice(3)} — ${op.nome} — ${rs(c.valor)}`;
+  return `Venc. ${ehEmp(op) ? 'parcela' : 'cheque'} ${i+1}/${op.cheques.length} — ${op.nome} — ${rs(c.valor)}`;
+}
+function descricaoEvento(op, c, i = op.cheques.indexOf(c)){
+  if (ehEmp(op)){
     return [`Empréstimo: ${op.nome}${op.cliente?.nome ? ' (cliente ' + op.cliente.nome + ')' : ''}`,
-      `Parcela ${i+1} de ${op.cheques.length}: ${rs(c.valor)} · vencimento ${fmtData(c.venc)}`,
+      op.semPrazo ? `${c.final ? 'Quitação do valor emprestado' : 'Juros do mês (empréstimo sem prazo)'}: ${rs(c.valor)} · vencimento ${fmtData(c.venc)}`
+        : `Parcela ${i+1} de ${op.cheques.length}${c.final && ehSoJuros(op) ? ' (juros + valor emprestado)' : ''}: ${rs(c.valor)} · vencimento ${fmtData(c.venc)}`,
       `Data do empréstimo: ${fmtData(op.paramsTxt.aceite)}`, 'Depois de recebida, marque a parcela como paga na calculadora (Operações aceitas).'].join('\n'); }
   return [`Operação: ${op.nome}${op.cliente?.nome ? ' (cliente ' + op.cliente.nome + ')' : ''}`,
     `Cheque${c.numero ? ' nº ' + c.numero : ''}${c.banco ? ' · banco ' + c.banco : ''}${c.agencia ? ' · ag. ' + c.agencia : ''}${c.conta ? ' · conta ' + c.conta : ''}`,
     c.sacador ? `Emitente: ${c.sacador}` : '', `Valor: ${rs(c.valor)} · vencimento ${fmtData(c.venc)}`,
     `Data de aceite: ${fmtData(op.paramsTxt.aceite)}`, 'Depois de compensado, marque como pago na calculadora (Operações aceitas).'].filter(Boolean).join('\n');
 }
-function chequesParaAgenda(op){ return op.cheques.map((c,i) => ({c, i})).filter(x => !x.c.pagoEm); }
+/* Empréstimo sem prazo: além das parcelas já geradas, os juros dos próximos 12 meses vão para a agenda */
+function projecaoSemPrazo(op){
+  if (!op.semPrazo || op.encerradoEm) return [];
+  const lim = somaMeses(hoje(), 12), out = [];
+  for (let k = op.cheques.length; k < op.cheques.length + 400; k++){
+    const venc = somaMeses(op.params.primeiro, k); if (venc > lim) break;
+    out.push({c: {venc, valor: op.pmt, juros: op.pmt}, i: k});
+  }
+  return out;
+}
+function chequesParaAgenda(op){ return [...op.cheques.map((c,i) => ({c, i})).filter(x => !x.c.pagoEm), ...projecaoSemPrazo(op)]; }
 function gerarICS(op, aviso = 'dia'){
   const agoraUTC = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//2RPL//Calculadora de Cheques//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   for (const {c, i} of chequesParaAgenda(op)){
     L.push('BEGIN:VEVENT', `UID:${op.id}-${i}@calculadora-2rpl`, `DTSTAMP:${agoraUTC}`,
       `DTSTART;VALUE=DATE:${dataICS(c.venc)}`, `DTEND;VALUE=DATE:${dataICS(diaSeguinte(c.venc))}`,
-      `SUMMARY:${escICS(tituloEvento(op, c, i))}`, `DESCRIPTION:${escICS(descricaoEvento(op, c))}`, 'TRANSP:TRANSPARENT', 'SEQUENCE:0', 'STATUS:CONFIRMED',
+      `SUMMARY:${escICS(tituloEvento(op, c, i))}`, `DESCRIPTION:${escICS(descricaoEvento(op, c, i))}`, 'TRANSP:TRANSPARENT', 'SEQUENCE:0', 'STATUS:CONFIRMED',
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escICS('Vence hoje: ' + tituloEvento(op, c, i))}`, 'TRIGGER:PT9H', 'END:VALARM');
     if (aviso === 'vespera') L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escICS('Vence amanhã: ' + tituloEvento(op, c, i))}`, 'TRIGGER:-PT15H', 'END:VALARM');
     L.push('END:VEVENT');
@@ -1920,7 +2134,7 @@ function gerarICS(op, aviso = 'dia'){
 function gerarICSCancelamento(op){
   const agoraUTC = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//2RPL//Calculadora de Cheques//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:CANCEL'];
-  op.cheques.forEach((c, i) => L.push('BEGIN:VEVENT', `UID:${op.id}-${i}@calculadora-2rpl`, `DTSTAMP:${agoraUTC}`, 'SEQUENCE:1', 'STATUS:CANCELLED',
+  [...op.cheques.map((c, i) => ({c, i})), ...projecaoSemPrazo(op)].forEach(({c, i}) => L.push('BEGIN:VEVENT', `UID:${op.id}-${i}@calculadora-2rpl`, `DTSTAMP:${agoraUTC}`, 'SEQUENCE:1', 'STATUS:CANCELLED',
     `DTSTART;VALUE=DATE:${dataICS(c.venc)}`, `DTEND;VALUE=DATE:${dataICS(diaSeguinte(c.venc))}`,
     `SUMMARY:${escICS('CANCELADO — ' + tituloEvento(op, c, i))}`, 'END:VEVENT'));
   L.push('END:VCALENDAR');
@@ -1935,7 +2149,7 @@ function perguntarApagarAgenda(op){
   $('#dlg-apagar-agenda').showModal();
 }
 function linkGoogle(op, c, i){
-  const q = new URLSearchParams({action:'TEMPLATE', text:tituloEvento(op, c, i), dates:`${dataICS(c.venc)}/${dataICS(diaSeguinte(c.venc))}`, details:descricaoEvento(op, c)});
+  const q = new URLSearchParams({action:'TEMPLATE', text:tituloEvento(op, c, i), dates:`${dataICS(c.venc)}/${dataICS(diaSeguinte(c.venc))}`, details:descricaoEvento(op, c, i)});
   return 'https://calendar.google.com/calendar/render?' + q.toString();
 }
 function abrirAgenda(id){
@@ -2008,6 +2222,7 @@ function textoZap(op, assinatura, nomeCliente = op.cliente?.nome, modelo = model
 }
 /* Proposta de empréstimo: valor, parcelas e vencimentos */
 function textoZapEmp(op, assinatura, nomeCliente, modelo){
+  if (ehSoJuros(op)) return textoZapSoJuros(op, assinatura, nomeCliente, modelo);
   const T = op.total, n = op.cheques.length, pmt = op.cheques[0].valor, ult = op.cheques[n-1].venc, iguais = parcelasIguais(op.cheques);
   if (modelo === 'renatin'){
     const L = ['Fala ae sangue bom', 'Segue a proposta do emprestimo', `Valor ${rs(T.desembolso)}`];
@@ -2024,6 +2239,25 @@ function textoZapEmp(op, assinatura, nomeCliente, modelo){
     if (n > 1) L.push(`*Último vencimento:* ${fmtData(ult)}`);
   } else { L.push('*Parcelas:*'); op.cheques.forEach(c => L.push(`• ${fmtData(c.venc)}: ${rs(c.valor)}`)); }
   L.push(`*Total a pagar:* ${rs(T.valor)}`, '', 'Posso seguir com a operação?');
+  if (limpaNome(assinatura)) L.push('', limpaNome(assinatura));
+  return L.join('\n');
+}
+/* Proposta só de juros: juros mensais e quando o valor emprestado é pago */
+function textoZapSoJuros(op, assinatura, nomeCliente, modelo){
+  const T = op.total, n = op.cheques.length, sp = !!op.semPrazo, ult = op.cheques[n-1], dia = +op.cheques[0].venc.slice(8);
+  if (modelo === 'renatin'){
+    const L = ['Fala ae sangue bom', 'Segue a proposta do emprestimo', `Valor ${rs(T.desembolso)}`,
+      `Juros de ${rs(op.pmt)} por mes todo dia ${dia}`, `Primeiro vencimento ${fmtData(op.cheques[0].venc)}`,
+      sp ? 'Sem prazo pra acabar o valor emprestado voce paga quando quiser quitar' : `Prazo de ${n} meses no ultimo mes ${fmtData(ult.venc)} paga juros mais o valor emprestado total ${rs(ult.valor)}`,
+      'Posso seguir com a operação patrao', assinatura || ''];
+    return L.map(semPontuacao).filter(Boolean).join('\n');
+  }
+  const nome = limpaNome(nomeCliente).split(' ')[0];
+  const L = [nome ? `Fala, ${nome}, blz?` : 'Fala, blz?', '', 'Segue a proposta do empréstimo:', '',
+    `*Valor:* ${rs(T.desembolso)}`, `*Juros mensais:* ${rs(op.pmt)} (todo dia ${dia})`, `*1º vencimento:* ${fmtData(op.cheques[0].venc)}`,
+    sp ? '*Prazo:* sem data para acabar; o valor emprestado é pago quando você quiser quitar.'
+       : `*Prazo:* ${n} ${n===1?'mês':'meses'}; no último (${fmtData(ult.venc)}), juros + valor emprestado = ${rs(ult.valor)}.`,
+    '', 'Posso seguir com a operação?'];
   if (limpaNome(assinatura)) L.push('', limpaNome(assinatura));
   return L.join('\n');
 }
