@@ -908,7 +908,7 @@ function formatarAoSair(el){
 const CAMPOS_P = ['aceite','taxa','adval','tarifa','floating','iof'];
 const CAMPOS_C = ['nome','doc','tel','end'];
 function ligarCabecalho(){
-  CAMPOS_P.forEach(k => { const el=$('#p-'+k); el.value=estado.params[k]; el.oninput=()=>{estado.params[k]=el.value; calcularDesc();}; });
+  CAMPOS_P.forEach(k => { const el=$('#p-'+k); el.value=estado.params[k]; el.oninput=()=>{estado.params[k]=el.value; if (k==='aceite') estado.aceiteManual = true; calcularDesc();}; });
   CAMPOS_C.forEach(k => { const el=$('#c-'+k); el.value=estado.cliente[k]; el.oninput=()=>{estado.cliente[k]=el.value; resumosCabecalho(); salvar();}; });
   formatarAoSair($('#p-tarifa'));
   resumosCabecalho();
@@ -1026,7 +1026,7 @@ function limparDesc(){
 }
 function exemploDesc(){
   estado.cliente = {nome:'CLIENTE EXEMPLO',doc:'',tel:'',end:''};
-  estado.params = {aceite:'2024-07-08', taxa:'10', adval:'0', tarifa:'0', floating:'0', iof:'0'};
+  estado.params = {aceite:'2024-07-08', taxa:'10', adval:'0', tarifa:'0', floating:'0', iof:'0'}; estado.aceiteManual = true;
   estado.cheques = ['2024-04-17','2024-05-17','2024-06-17'].map(v=>({...chequeVazio(), venc:v, valor:'4.950,00'}));
   ligarCabecalho(); montarDesc();
 }
@@ -1047,7 +1047,7 @@ $('#zap-op').onclick = () => abrirZap(operacaoAtual());
 const CHAVE_EMP = 'calcCheques.emprestimoEmAndamento', CHAVE_MODO = 'calcCheques.modoCalc';
 const PARCELAS_PADRAO = '6';
 const CAMPOS_E = ['valor','taxa','parcelas','aceite','primeiro'];
-function novoEmprestimo(){ const h = hoje(); return {cliente:{nome:'',doc:'',tel:'',end:''}, valor:'', taxa:TAXA_PADRAO, parcelas:PARCELAS_PADRAO, aceite:h, primeiro:somaMeses(h, 1), primeiroManual:false}; }
+function novoEmprestimo(){ const h = hoje(); return {cliente:{nome:'',doc:'',tel:'',end:''}, valor:'', taxa:TAXA_PADRAO, parcelas:PARCELAS_PADRAO, aceite:h, primeiro:somaMeses(h, 1), primeiroManual:false, aceiteManual:false}; }
 let emp = (() => { try { return {...novoEmprestimo(), ...JSON.parse(localStorage.getItem(CHAVE_EMP))}; } catch(e){ return novoEmprestimo(); } })();
 function salvarEmp(){ try { localStorage.setItem(CHAVE_EMP, JSON.stringify(emp)); } catch(e){} }
 let modoCalc = (() => { try { return localStorage.getItem(CHAVE_MODO) === 'emp' ? 'emp' : 'cheques'; } catch(e){ return 'cheques'; } })();
@@ -1067,6 +1067,7 @@ function ligarEmp(){
   CAMPOS_E.forEach(k => { const el = $('#e-'+k); el.value = emp[k] ?? ''; el.oninput = () => {
     emp[k] = el.value;
     if (k === 'primeiro') emp.primeiroManual = !!el.value;
+    if (k === 'aceite') emp.aceiteManual = true;
     if (k === 'aceite' && !emp.primeiroManual && el.value){ emp.primeiro = somaMeses(el.value, 1); $('#e-primeiro').value = emp.primeiro; }
     calcularEmp();
   }; });
@@ -1240,7 +1241,7 @@ function confirmarAceite(){
   if (ehEmp(dados)) novoEmp(); else novaOperacao(); // a operação aceita já está guardada: a tela fica pronta para a próxima
 }
 function novaOperacao(){
-  const n = novoEstado(); estado.cliente = n.cliente; estado.params = n.params; estado.cheques = n.cheques;
+  const n = novoEstado(); estado.cliente = n.cliente; estado.params = n.params; estado.cheques = n.cheques; estado.aceiteManual = false;
   $('#foto-status').innerHTML = ''; ligarCabecalho(); montarDesc();
 }
 function irParaAba(a){ document.querySelector(`.abas button[data-aba=${a}]`).click(); }
@@ -1381,11 +1382,11 @@ function reabrirOp(id){
   if (ehEmp(o)){
     if (temEmpDigitado() && !confirm(`Substituir o empréstimo que está na calculadora por uma cópia de “${o.nome}”?\n\nO empréstimo aceito continua guardado como está; se aceitar a cópia, ela vira um novo empréstimo.`)) return;
     const P = o.paramsTxt;
-    emp = {cliente:{nome:'',doc:'',tel:'',end:'', ...o.cliente}, valor:P.valor, taxa:P.taxa, parcelas:P.parcelas, aceite:P.aceite, primeiro:P.primeiro, primeiroManual:true};
+    emp = {cliente:{nome:'',doc:'',tel:'',end:'', ...o.cliente}, valor:P.valor, taxa:P.taxa, parcelas:P.parcelas, aceite:P.aceite, primeiro:P.primeiro, primeiroManual:true, aceiteManual:true};
     ligarEmp(); irParaAba('desconto'); trocarModo('emp'); return;
   }
   if (!confirm(`Substituir a operação que está na aba Desconto por uma cópia de “${o.nome}”?\n\nA operação aceita continua guardada como está; se aceitar a cópia, ela vira uma nova operação.`)) return;
-  estado.cliente = {nome:'',doc:'',tel:'',end:'', ...o.cliente}; estado.params = {...o.paramsTxt};
+  estado.cliente = {nome:'',doc:'',tel:'',end:'', ...o.cliente}; estado.params = {...o.paramsTxt}; estado.aceiteManual = true;
   estado.cheques = o.cheques.map(c => ({...chequeVazio(), venc:c.venc, valor:brl(c.valor), sacador:c.sacador, doc:c.doc, banco:c.banco, agencia:c.agencia, conta:c.conta, numero:c.numero}));
   ligarCabecalho(); montarDesc(); irParaAba('desconto'); trocarModo('cheques');
 }
@@ -2180,7 +2181,22 @@ async function processarFotos(arquivos){
   });
 })();
 
+/* Data de aceite (e do empréstimo) acompanha o dia de hoje enquanto o usuário não a alterar à mão:
+   ao abrir o app e ao voltar a ele em outro dia (o app pode ficar aberto em segundo plano). */
+function atualizarDataHoje(){
+  const h = hoje(); let mudou = false;
+  if (!estado.aceiteManual && estado.params.aceite !== h){ estado.params.aceite = h; $('#p-aceite').value = h; mudou = true; }
+  if (!emp.aceiteManual && emp.aceite !== h){
+    emp.aceite = h; $('#e-aceite').value = h;
+    if (!emp.primeiroManual){ emp.primeiro = somaMeses(h, 1); $('#e-primeiro').value = emp.primeiro; }
+    mudou = true;
+  }
+  if (mudou){ salvar(); salvarEmp(); calcularEmp(); calcularDesc(); aplicarModo(); }
+}
 ligarCabecalho(); montarDesc(); ligarEmp(); aplicarModo();
+atualizarDataHoje();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') atualizarDataHoje(); });
+window.addEventListener('focus', atualizarDataHoje);
 try { navigator.storage?.persist?.(); } catch(e){}
 if (!armazenamentoOk()) document.getElementById('aviso-armaz').classList.remove('oculto'); // pede ao navegador para não apagar os dados guardados
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
