@@ -119,6 +119,13 @@ aside{position:sticky;top:76px}
 .res-topo span{font-size:12px;opacity:.85;font-weight:500}
 .res-topo .grande{font-size:30px;font-weight:700;letter-spacing:-.5px;line-height:1.15;margin:4px 0 2px}
 .res-topo small{opacity:.85;font-size:12px}
+.liq-edit{display:flex;align-items:center;gap:6px;margin:4px 0 2px;border-bottom:1.5px dashed rgba(255,255,255,.45);cursor:text}
+.liq-edit:focus-within{border-bottom-color:#fff}
+.liq-edit i{font-style:normal;font-size:30px;font-weight:700;letter-spacing:-.5px}
+.liq-edit input{flex:1;min-width:0;background:none;border:0;outline:0;color:inherit;font:inherit;font-size:30px;font-weight:700;letter-spacing:-.5px;line-height:1.15;padding:0;margin:0}
+.liq-edit svg{opacity:.75;flex:none}
+.liq-manual{font-size:12px;background:rgba(255,255,255,.14);border-radius:8px;padding:6px 8px;margin:4px 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.liq-manual .btn{padding:3px 9px;font-size:12px}
 .barra{display:flex;height:8px;border-radius:99px;overflow:hidden;margin:14px 0 0;background:rgba(255,255,255,.2)}
 .barra div{height:100%}
 .res-corpo{padding:16px 20px 18px}
@@ -509,7 +516,8 @@ body.emp-juros .dica-price{display:none!important}
     <div class="card res">
       <div class="res-topo">
         <span>Valor líquido a pagar ao cliente</span>
-        <div class="grande num" id="r-liquido">R$ 0,00</div>
+        <label class="liq-edit" title="Toque para digitar outro valor a pagar ao cliente"><i>R$</i><input class="grande num" id="r-liquido" inputmode="decimal" value="0,00" aria-label="Valor líquido a pagar ao cliente (editável)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></label>
+        <div class="liq-manual oculto" id="r-manual"><span id="r-manual-txt"></span> <button class="btn" id="r-voltar">Voltar ao calculado</button></div>
         <small id="r-sub">Informe vencimento e valor dos cheques</small>
         <div class="barra" id="r-barra"></div>
       </div>
@@ -1093,6 +1101,21 @@ function adicionarCheque(){
   estado.cheques.push(novo); montarDesc(true);
 }
 
+/* Líquido digitado à mão (ex.: arredondar o valor a pagar ao cliente).
+   A diferença para o calculado entra nos juros, rateada pelos cheques conforme o valor de cada um. */
+let ultimoLiqCalc = 0, ultimoLiqTotal = 0;
+function aplicarLiquidoManual(r, manual){
+  const T = r.total, calc = T.desembolso;
+  if (manual == null || !r.linhas.length) return {calc, ajuste:0};
+  if (Math.round(manual*100) === Math.round(calc*100)) return {calc, ajuste:0};
+  const ajuste = manual - calc; let resto = ajuste;
+  r.linhas.forEach((l,k) => {
+    const parte = k === r.linhas.length-1 ? resto : ajuste * l.valorFace / T.valor;
+    resto -= parte; l.desembolso += parte; l.juros -= parte;
+  });
+  T.desembolso = manual; T.juros -= ajuste;
+  return {calc, ajuste};
+}
 function corrigirAno(indices){
   for (const i of indices){
     const c = estado.cheques[i], sug = anoSuspeito(c.venc, estado.params.aceite); if (!sug) continue;
@@ -1107,6 +1130,9 @@ function calcularDesc(){
   const params = {aceite:P.aceite, taxa:pct(P.taxa), adval:pct(P.adval), tarifa:num(P.tarifa), floating:Math.trunc(num(P.floating)), iof:pct(P.iof)};
   const validos = estado.cheques.map((c,i)=>({i, venc:c.venc, valor:num(c.valor)})).filter(c => c.venc && P.aceite && c.valor);
   const r = calcDesconto(params, validos);
+  r.linhas.forEach((l,k) => l.valorFace = validos[k].valor);
+  const liq = aplicarLiquidoManual(r, estado.liquidoManual);
+  ultimoLiqCalc = liq.calc; ultimoLiqTotal = r.total.desembolso;
   const divs = $('#lista-desc').children;
   for (const d of divs){ d.querySelectorAll('b[data-r]').forEach(b=>b.textContent='—'); d.classList.remove('alerta'); d.querySelector('[data-r=alerta]').classList.add('oculto'); }
   const alertas = [];
@@ -1137,7 +1163,11 @@ function calcularDesc(){
   $('#corrigir-anos')?.addEventListener('click', () => corrigirAno(suspeitos));
 
   const T = r.total, custo = T.valor - T.desembolso, n = validos.length;
-  $('#r-liquido').textContent = rs(T.desembolso);
+  const campoLiq = $('#r-liquido');
+  if (document.activeElement !== campoLiq) campoLiq.value = brl(T.desembolso);
+  const manual = estado.liquidoManual != null && n > 0;
+  $('#r-manual').classList.toggle('oculto', !manual);
+  if (manual) $('#r-manual-txt').textContent = `Valor digitado. Calculado: ${rs(liq.calc)} (${liq.ajuste <= 0 ? 'desconto' : 'acréscimo'} de ${rs(Math.abs(liq.ajuste))}, ajustado nos juros).`;
   if (modoCalc !== 'emp'){ $('#bm-liquido').textContent = rs(T.desembolso);
     $('#bm-sub').textContent = n ? `${n} ${n===1?'cheque':'cheques'} · face ${rs(T.valor)}` : 'Informe vencimento e valor'; }
   $('#r-sub').textContent = n ? `${n} ${n===1?'cheque':'cheques'} · valor de face ${rs(T.valor)}` : 'Informe vencimento e valor dos cheques';
@@ -1148,7 +1178,7 @@ function calcularDesc(){
   const linha = (rot,v,cor,cls='') => `<div class="linha ${cls}"><span class="rot">${cor?`<span class="bol" style="background:var(${cor})"></span>`:''}${rot}</span><span class="num">${v}</span></div>`;
   $('#resumo-desc').innerHTML =
       linha('Valor de face', rs(T.valor))
-    + linha('Juros', '− '+rs(T.juros), '--c-juros')
+    + linha(manual && liq.ajuste ? 'Juros (com ajuste)' : 'Juros', '− '+rs(T.juros), '--c-juros')
     + linha('IOF', '− '+rs(T.iof), '--c-iof')
     + linha('Ad valorem', '− '+rs(T.adval), '--c-outros')
     + linha('Tarifas', '− '+rs(T.tarifa), '--c-outros')
@@ -1170,10 +1200,24 @@ function limparDesc(){
 function exemploDesc(){
   estado.cliente = {nome:'CLIENTE EXEMPLO',doc:'',tel:'',end:''};
   estado.params = {aceite:'2024-07-08', taxa:'10', adval:'0', tarifa:'0', floating:'0', iof:'0'}; estado.aceiteManual = true;
-  estado.cheques = ['2024-04-17','2024-05-17','2024-06-17'].map(v=>({...chequeVazio(), venc:v, valor:'4.950,00'}));
+  estado.cheques = ['2024-04-17','2024-05-17','2024-06-17'].map(v=>({...chequeVazio(), venc:v, valor:'4.950,00'})); estado.liquidoManual = null;
   ligarCabecalho(); montarDesc();
 }
 $('#add-desc').onclick = adicionarCheque;
+(function ligarLiquidoManual(){
+  const el = $('#r-liquido');
+  el.addEventListener('focus', () => el.select());
+  el.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); el.blur(); } });
+  el.addEventListener('change', () => {
+    const v = el.value.trim();
+    estado.liquidoManual = v ? Math.round(num(v)*100)/100 : null;
+    if (estado.liquidoManual != null && estado.liquidoManual <= 0) estado.liquidoManual = null;
+    // digitou o mesmo valor do cálculo (ou apagou): volta ao automático
+    if (estado.liquidoManual != null && Math.round(ultimoLiqCalc*100) === Math.round(estado.liquidoManual*100)) estado.liquidoManual = null;
+    calcularDesc(); el.value = brl(ultimoLiqTotal);
+  });
+  $('#r-voltar').onclick = () => { estado.liquidoManual = null; calcularDesc(); };
+})();
 $('#bm-resumo').onclick = () => document.querySelector(modoCalc === 'emp' ? '#aba-emprestimo aside' : '#aba-desconto aside').scrollIntoView({behavior:'smooth'});
 document.body.classList.add('aba-desconto');
 $('#ex-desc').onclick = exemploDesc;
@@ -1452,12 +1496,15 @@ function operacaoAtual(){
   const P = estado.params, params = paramsNumericos(P);
   const validos = estado.cheques.filter(c => c.venc && P.aceite && num(c.valor));
   const r = calcDesconto(params, validos.map(c => ({venc:c.venc, valor:num(c.valor)})));
+  r.linhas.forEach((l,k) => l.valorFace = num(validos[k].valor));
+  const liq = aplicarLiquidoManual(r, estado.liquidoManual);
+  r.linhas.forEach(l => delete l.valorFace);
   const incompletos = estado.cheques.filter(c => !validos.includes(c) && (c.venc || c.valor || c.sacador)).length;
   return {
     cliente: {...estado.cliente}, paramsTxt: {...P}, params,
     cheques: validos.map((c,k) => ({venc:c.venc, valor:num(c.valor), sacador:c.sacador||'', doc:c.doc||'', banco:c.banco||'', agencia:c.agencia||'',
       conta:c.conta||'', numero:c.numero||'', foto: c.foto ? {arquivo:c.foto.arquivo, confianca:c.foto.confianca, obs:c.foto.obs||[]} : null, ...r.linhas[k]})),
-    total: r.total, incompletos,
+    total: r.total, incompletos, ...(liq.ajuste ? {liquidoCalculado: liq.calc} : {}),
   };
 }
 
@@ -1522,7 +1569,7 @@ function confirmarAceite(){
   if (ehEmp(dados)) novoEmp(); else novaOperacao(); // a operação aceita já está guardada: a tela fica pronta para a próxima
 }
 function novaOperacao(){
-  const n = novoEstado(); estado.cliente = n.cliente; estado.params = n.params; estado.cheques = n.cheques; estado.aceiteManual = false;
+  const n = novoEstado(); estado.cliente = n.cliente; estado.params = n.params; estado.cheques = n.cheques; estado.aceiteManual = false; estado.liquidoManual = null;
   $('#foto-status').innerHTML = ''; ligarCabecalho(); montarDesc();
 }
 function irParaAba(a){ document.querySelector(`.abas button[data-aba=${a}]`).click(); }
@@ -1674,6 +1721,7 @@ function reabrirOp(id){
   }
   if (!confirm(`Substituir a operação que está na aba Desconto por uma cópia de “${o.nome}”?\n\nA operação aceita continua guardada como está; se aceitar a cópia, ela vira uma nova operação.`)) return;
   estado.cliente = {nome:'',doc:'',tel:'',end:'', ...o.cliente}; estado.params = {...o.paramsTxt}; estado.aceiteManual = true;
+  estado.liquidoManual = o.liquidoCalculado != null ? o.total.desembolso : null;
   estado.cheques = o.cheques.map(c => ({...chequeVazio(), venc:c.venc, valor:brl(c.valor), sacador:c.sacador, doc:c.doc, banco:c.banco, agencia:c.agencia, conta:c.conta, numero:c.numero}));
   ligarCabecalho(); montarDesc(); irParaAba('desconto'); trocarModo('cheques');
 }
