@@ -103,6 +103,9 @@ details.mais .campos{margin-top:12px}
 .chq-det .campos{grid-template-columns:2fr 1.4fr .8fr .9fr 1.1fr 1fr}
 .chq-det .extra{display:flex;gap:18px;margin-top:10px;font-size:12px;color:var(--mut)}
 .chq-alerta{background:var(--neg-bg);color:var(--neg);font-size:12px;padding:6px 14px}
+.chq-alerta .btn,.aviso .btn{margin:4px 0 0;padding:4px 10px;font-size:12px}
+.chq-alerta .ano-sug{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.foto-info .corr{color:var(--ok)}
 .vazio{text-align:center;color:var(--mut);padding:8px 0 0;font-size:13px}
 
 /* ---------- avisos ---------- */
@@ -965,6 +968,18 @@ const num = s => { s = String(s ?? '').trim().replace(/^R\$\s*/,''); if(!s) retu
 const pct = s => num(s) / 100;
 const fmtNum = (v,c=2) => v.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:c});
 const fmtData = iso => iso ? iso.split('-').reverse().join('/') : '';
+/* Ano do vencimento provavelmente lido errado (foto ruim ou digitação): ano anterior ao do aceite
+   ou mais de 2 anos depois. Sugere o mesmo dia e mês no primeiro ano em que a data não fica antes do aceite. */
+function anoSuspeito(venc, aceite){
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(venc||'') || !/^\d{4}-\d{2}-\d{2}$/.test(aceite||'')) return null;
+  const a = +venc.slice(0,4), ac = +aceite.slice(0,4);
+  if (a >= ac && a <= ac + 2) return null;
+  const md = venc.slice(5), dataNoAno = ano => { let [m,d] = md.split('-').map(Number);
+    d = Math.min(d, new Date(Date.UTC(ano, m, 0)).getUTCDate());
+    return `${ano}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; };
+  let sug = dataNoAno(ac); if (sug < aceite) sug = dataNoAno(ac + 1);
+  return sug;
+}
 const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
 // Padrões da operação (pedido do usuário, 18/11/2026): juros de 4% ao mês e floating de 2 dias
@@ -1078,6 +1093,14 @@ function adicionarCheque(){
   estado.cheques.push(novo); montarDesc(true);
 }
 
+function corrigirAno(indices){
+  for (const i of indices){
+    const c = estado.cheques[i], sug = anoSuspeito(c.venc, estado.params.aceite); if (!sug) continue;
+    if (c.foto) c.foto.corrigido = `vencimento corrigido de ${fmtData(c.venc)} para ${fmtData(sug)}`;
+    c.venc = sug;
+  }
+  montarDesc();
+}
 function calcularDesc(){
   salvar(); resumosCabecalho();
   const P = estado.params;
@@ -1093,9 +1116,25 @@ function calcularDesc(){
     ['juros','iof','desembolso','adval','tarifa'].forEach(n => put(n, rs(l[n])));
     if (l.alerta){ d.classList.add('alerta'); const a = d.querySelector('[data-r=alerta]');
       a.textContent = 'Vencimento anterior à data de aceite: prazo negativo.'; a.classList.remove('oculto');
-      alertas.push(`cheque ${c.i+1} (venc. ${fmtData(c.venc)})`); }
+      alertas.push({i:c.i, txt:`cheque ${c.i+1} (venc. ${fmtData(c.venc)})`}); }
   });
-  $('#aviso-desc').innerHTML = alertas.length ? `<div class="aviso"><span>⚠</span><span>Vencimento anterior à data de aceite: ${alertas.join(', ')}. O cálculo segue o Excel, mas os juros e o IOF ficam negativos e o líquido supera o valor do cheque. Confira as datas.</span></div>` : '';
+  // ano provavelmente errado: oferece a correção com um toque
+  const suspeitos = [];
+  estado.cheques.forEach((c,i) => {
+    const sug = anoSuspeito(c.venc, P.aceite); if (!sug) return;
+    suspeitos.push(i);
+    const d = divs[i], a = d.querySelector('[data-r=alerta]');
+    d.classList.add('alerta'); a.classList.remove('oculto');
+    a.innerHTML = `<div class="ano-sug"><span>⚠ O ano do vencimento (${fmtData(c.venc)}) parece errado${c.foto ? ': a foto pode ter sido lida mal' : ''}.</span>`
+      + `<button class="btn" data-acao="corrigir-ano">Corrigir para ${fmtData(sug)}</button><span>ou digite a data certa em Vencimento.</span></div>`;
+    a.querySelector('[data-acao=corrigir-ano]').onclick = () => corrigirAno([i]);
+  });
+  const avisos = [];
+  const alertasSemAno = alertas.filter(x => !suspeitos.includes(x.i)).map(x => x.txt);
+  if (alertasSemAno.length) avisos.push(`<div class="aviso"><span>⚠</span><span>Vencimento anterior à data de aceite: ${alertasSemAno.join(', ')}. O cálculo segue o Excel, mas os juros e o IOF ficam negativos e o líquido supera o valor do cheque. Confira as datas.</span></div>`);
+  if (suspeitos.length) avisos.push(`<div class="aviso"><span>⚠</span><span>${suspeitos.length===1 ? `O cheque ${suspeitos[0]+1} está` : `Os cheques ${suspeitos.map(i=>i+1).join(', ')} estão`} com o ano do vencimento provavelmente errado (comum quando a foto não está nítida). Confira e corrija.${suspeitos.length>1 ? '<br><button class="btn" id="corrigir-anos">Corrigir o ano de todos</button>' : ''}</span></div>`);
+  $('#aviso-desc').innerHTML = avisos.join('');
+  $('#corrigir-anos')?.addEventListener('click', () => corrigirAno(suspeitos));
 
   const T = r.total, custo = T.valor - T.desembolso, n = validos.length;
   $('#r-liquido').textContent = rs(T.desembolso);
@@ -2334,13 +2373,14 @@ const ESQUEMA_CHEQUES = {
       confianca: {type:'string', enum:['alta','media','baixa']}, observacoes: TXT,
     }}}}
 };
-const PROMPT_FOTO = `Esta foto mostra um ou mais cheques brasileiros. Leia cada cheque visível e devolva um item por cheque, na ordem em que aparecem (da esquerda para a direita, de cima para baixo).
+const promptFoto = () => `Hoje é ${fmtData(hoje())}. Esta foto mostra um ou mais cheques brasileiros. Leia cada cheque visível e devolva um item por cheque, na ordem em que aparecem (da esquerda para a direita, de cima para baixo).
 
 Para cada cheque:
 - valor: o valor em reais, como número (ex.: 4950.00). Se o valor numérico e o valor por extenso divergirem, use o valor por extenso (é o que vale para o cheque) e registre a divergência em observacoes.
 - valor_extenso: o valor por extenso, como escrito.
 - data_bom_para: se houver anotação de pré-datado ("bom para", "para", "depositar em" etc.), essa data, no formato AAAA-MM-DD; senão null.
 - data_emissao: a data de emissão escrita no cheque (cidade, dia, mês e ano), no formato AAAA-MM-DD.
+- Datas: leia o ano com atenção. Cheques pré-datados normalmente vencem de hoje em diante, e a emissão costuma ser recente. Se o ano estiver borrado, cortado ou ambíguo, não chute pelo hábito: use o ano mais coerente com a data de hoje, marque confianca no máximo media e diga em observacoes que o ano não estava nítido.
 - cidade, emitente (titular impresso), cpf_cnpj (do titular, como impresso), favorecido ("pague a" / "à ordem de").
 - banco (código de 3 dígitos), agencia, conta, numero_cheque, como impressos no cheque.
 - cmc7: os 30 dígitos da linha magnética do rodapé, só os dígitos, sem separadores; null se não estiver legível por inteiro.
@@ -2375,6 +2415,7 @@ function chequeDaFoto(r, arquivo){
   }
   if (!r.data_bom_para && r.data_emissao) obs.push('sem data "bom para": usado como vencimento a data de emissão — confira');
   if (!c.venc) obs.push('data não lida: informe o vencimento');
+  else if (anoSuspeito(c.venc, estado.params.aceite || hoje())) obs.push(`ano do vencimento lido como ${c.venc.slice(0,4)}: provavelmente errado, confira`);
   if (r.valor == null) obs.push('valor não lido: informe o valor');
   c.foto = {arquivo, confianca:r.confianca, extenso:r.valor_extenso, emissao:r.data_emissao, bomPara:r.data_bom_para,
             favorecido:r.favorecido, cidade:r.cidade, cmc7:r.cmc7, obs};
@@ -2388,7 +2429,7 @@ function infoFoto(f){
   if (f.bomPara) partes.push(`Bom para: <b>${fmtData(f.bomPara)}</b>`);
   if (f.favorecido) partes.push(`Favorecido: <b>${esc(f.favorecido)}</b>`);
   if (f.cmc7) partes.push(`CMC-7: <b class="num">${esc(f.cmc7)}</b>`);
-  return `<div class="foto-info">${partes.join(' · ')}${(f.obs||[]).map(o=>`<div class="obs">⚠ ${esc(o)}</div>`).join('')}</div>`;
+  return `<div class="foto-info">${partes.join(' · ')}${(f.obs||[]).map(o=>`<div class="obs">⚠ ${esc(o)}</div>`).join('')}${f.corrigido?`<div class="corr">✓ ${esc(f.corrigido)}</div>`:''}</div>`;
 }
 
 /* Reduz a foto (lado maior até 2400 px) e devolve JPEG em base64 */
@@ -2420,7 +2461,7 @@ async function lerFotoIA(img){
       output_config: {effort: 'high', format: {type: 'json_schema', schema: ESQUEMA_CHEQUES}},
       messages: [{role: 'user', content: [
         {type: 'image', source: {type: 'base64', media_type: 'image/jpeg', data: img.data}},
-        {type: 'text', text: PROMPT_FOTO}]}],
+        {type: 'text', text: promptFoto()}]}],
     });
     if (resp.stop_reason === 'refusal') throw new Error('A IA recusou ler esta imagem.');
     if (resp.stop_reason === 'max_tokens') throw new Error('A resposta da IA ficou incompleta. Tente uma foto com menos cheques.');
